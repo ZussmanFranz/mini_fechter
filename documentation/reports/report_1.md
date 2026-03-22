@@ -16,7 +16,7 @@ Gry komputerowe.
 
 ### Interesariusze, użytkownicy i ich potrzeby
 
-Szczegóły w pkt. "2. Interesariusze i użytkownicy".
+Szczegóły w punkcie "2. Interesariusze i użytkownicy".
 
 ### Cel i zakres projektu
 
@@ -28,7 +28,7 @@ Cele projektu:
 2) Analiza porównawcza algorytmów pod kątem struktury, elastyczności, łatwości rozbudowy i zastosowań w grach.
 3) Zaprojektowanie i implementacja przykładowego systemu GOAP w autorskiej grze 2D.
 
-Głębokie szczegóły implementacji gry autorskiej wychodzą poza zakres projektu, przez co zostaną uwzgłędnione tylko poszczególne elementy bezpośrednio dotyczące implementacji GOAP.
+Szczegółowe aspekty implementacji samej gry autorskiej wykraczają poza zakres projektu, dlatego uwzględnione zostaną wyłącznie elementy bezpośrednio związane z implementacją algorytmu GOAP.
 
 ### Inne współpracujące systemy
 
@@ -47,43 +47,39 @@ Styczeń 2027.
 
 ## 2. Interesariusze i użytkownicy
 
-Interesariuszami są twórcy gier niezależnych oraz opekun projektu.
+Interesariuszami są twórcy gier niezależnych oraz opiekun projektu.
 
-Użytkownikami końcowymi są zarówno interesariusze jak i twórcy projektu. Interesariusze otrzymają porównanie głównych algorytmów sterowania postaci na rynku oraz przykładową implementację GOAP, natomiast twórcy projektu poszerzą swoją wiedzę w zakresie adresowanego problemu i zaimplementują grę do dalszego rozbudowania.
-
+Użytkownikami końcowymi są zarówno interesariusze, jak i sami twórcy projektu. Interesariusze otrzymają porównanie głównych algorytmów sterowania postaciami dostępnych na rynku oraz przykładową implementację GOAP. Natomiast twórcy projektu poszerzą swoją wiedzę w zakresie adresowanego problemu oraz stworzą podstawy gry, którą będzie można w przyszłości rozbudowywać.
 
 ## 3. Zespół
-
-(kto jest w zespole, umiejętności osób, obszary odpowiedzialności osób, praca w rozproszeniu czy
-w jednym miejscu, dane kontaktowe osób w zespole)
 
 1) Yauheni Pyryeu 201253.
 2) Matsvei Kasparovich 201627.
 
-Ze wzgłędu na ścisłość tematu oraz małą liczbę członków zespołu, role i zadania do wykonania są bardzo zbliżone.
+Ze względu na ścisłą specyfikę tematu oraz małą liczbę członków zespołu, przypisane role i zadania do wykonania są do siebie bardzo zbliżone.
 
-Yauheni Pyryeu jest kierownikiem projektu, z czego wynika to, że bardziej zajmuje się pracą organizacyjną, tworzeniem pomysłów oraz wypełnieniem dokumentacji. Natomiast w kwestji projektowania architektury oraz tworzenia kodu podział obowiązków jest równomierny. 
+Yauheni Pyryeu pełni rolę kierownika projektu, co wiąże się z większym zaangażowaniem w prace organizacyjne, rozwój koncepcji oraz tworzenie dokumentacji. Natomiast w kwestii projektowania architektury oraz pisania kodu podział obowiązków jest równomierny.
 
-Po realizacji kolejnej funkcjonalności koniecznie odbywa się wewnętrzna procedura kontroli jakości. Na każdym spotkaniu z opiekunem odbywa się również zewnętrzna procedura kontroli jakości.
+Po wdrożeniu każdej nowej funkcjonalności przeprowadzana jest wewnętrzna procedura kontroli jakości. Z kolei podczas każdego spotkania z opiekunem realizowana jest zewnętrzna kontrola jakości.
 
 ## 4. Komunikacja w zespole i z interesariuszami
 
-Komunikacja pomiędzy członkami zespołu odbywa się asynchronicznie przy użyciu grupy w aplikacji Telegram, oraz synchronicznie (według potrzeby) w aplikacji Discord.
+Komunikacja pomiędzy członkami zespołu odbywa się asynchronicznie przy użyciu grupy w aplikacji Telegram oraz synchronicznie (w zależności od potrzeb) za pośrednictwem platformy Discord.
 
-Komunikacja członków zespołu z opiekunem projektu odbywa się mailowo przez Outlook, oraz przez spotkania zdalne w aplikacji Discord. Spotkania odbywają się minimalnie raz na miesiąc.
+Komunikacja zespołu z opiekunem projektu odbywa się drogą mailową (Outlook) oraz poprzez zdalne spotkania na platformie Discord. Spotkania te mają miejsce co najmniej raz w miesiącu.
 
 ## 5. Współdzielenie dokumentów i kodu
 
-Dokumenty oraz kod są umieszczane na repositorium GitHub (jest prywatne na czas pracy nad projektem, natomiast po zakończeniu pracy repositorium zostanie opublikowane).
+Dokumenty oraz kod źródłowy są przechowywane w repozytorium GitHub (repozytorium pozostaje prywatne na czas trwania prac nad projektem, natomiast po ich zakończeniu zostanie upublicznione).
 
-Osobą odpowiedzialną za konfigurację i utrzymanie repozytorium oraz porządek w dokumentacji jest Yauheni Pyryeu.
+Osobą odpowiedzialną za konfigurację i utrzymanie repozytorium, a także za porządek w dokumentacji, jest Yauheni Pyryeu.
 
-Raporty są nazywany w następujący sposób: **report_X.pdf**, gdzie X jest numerem bieżącego raportu (na przykład ten dokument ma nazwę report_1.pdf). Każdy dokument pdf ma swój edytowalny odpowiednik w formacie markdown.
+Raporty są nazywane w następujący sposób: **report_X.pdf**, gdzie X oznacza numer bieżącego raportu (przykładowo, niniejszy dokument nosi nazwę report_1.pdf). Każdy dokument PDF ma swój edytowalny odpowiednik w formacie Markdown.
 
 ## 6. Narzędzia
 
-- GitHub - przechowywanie oraz wersjonowanie kodu i dokumentów.
-- Miro - współna przestrzeń do tworzenia diagramów i schematów wizualnych.
-- Godot - silnik służący do implementacji gry autorskiej. Pozwala również na edycję kodu.
-- Visual Studio Code - narzędzie służące do edytowania kodu oraz dokumentów nie dotyczących projektu w Godot.
-- Krita, Photoshop - aplikacje do tworzenia zasobów gry (ang. game assets).
+* **GitHub** – przechowywanie oraz wersjonowanie kodu i dokumentacji.
+* **Miro** – wspólna przestrzeń do tworzenia diagramów i schematów wizualnych.
+* **Godot** – silnik służący do implementacji gry autorskiej, pozwalający również na edycję kodu.
+* **Visual Studio Code** – edytor wykorzystywany do pracy z kodem oraz dokumentami niezwiązanymi bezpośrednio z projektem w silniku Godot.
+* **Krita, Photoshop** – aplikacje graficzne do tworzenia zasobów gry (ang. game assets).
