@@ -247,14 +247,20 @@
 
 % Use Arial font
 \usepackage{fontspec}
-\setromanfont[
-    BoldFont=fonts/arialbd.ttf,
-    ItalicFont=fonts/ariali.ttf,
-    BoldItalicFont=fonts/arialbi.ttf
-]{fonts/arial.ttf}
-\usepackage{fontspec}
-\setmainfont{Arial}
-\setsansfont{Arial}
+
+\setmainfont[
+    Path = fonts/,
+    BoldFont = arialbd.ttf,
+    ItalicFont = ariali.ttf,
+    BoldItalicFont = arialbi.ttf
+]{arial.ttf}
+
+\setsansfont[
+    Path = fonts/,
+    BoldFont = arialbd.ttf,
+    ItalicFont = ariali.ttf,
+    BoldItalicFont = arialbi.ttf
+]{arial.ttf}
 
 % Zablokowanie przeskakiwania figur (tabel, obrazków) między sekcjami
 \usepackage[section]{placeins} 
