@@ -44,13 +44,38 @@ Szczegółowe aspekty implementacji samej gry autorskiej wykraczają poza zakres
 
 ## 4. Backlog produktu
 
-(**wygenerowana z narzędzia wspomagającego** lista zestawiająca **elementy backlogu produktu** (cechy produktu, user stories) z nadanymi im identyfikatorami, priorytetem dla interesariuszy,**wyjaśnienie jednostek i skali priorytetów**, **wyjaśnienie posortowania listy elementów** w backlogu)
+![Aktualny backlog produktu.](./Backlog.png)
+
+Powyższy obraz przedstawia aktualny stan backlogu produktu. Każdemu elementowi przypisano etykietę z priorytetem w formacie „Priority [x]” (gdzie x oznacza wartość priorytetu). Zastosowano skalę odwrotną: im niższa wartość liczbowa priorytetu, tym większy jest wpływ danego elementu na poziom zadowolenia interesariuszy.
+
+Każdy element posiada również unikalny identyfikator umieszczony na początku nazwy (w formacie „#[x]”). Identyfikatory nadawane są chronologicznie, zgodnie z kolejnością dodawania zadań do listy. Elementy w backlogu zostały posortowane według kolejności realizacji - pozycje znajdujące się wyżej na liście mają wyższy priorytet wykonania.
 
 ## 5. Kryteria akceptacji
 
-(**kryteria akceptacji** dla **4 wybranych elementów backlogu** produktu wpisane do narzędzia
-(wstawić tu zrzuty ekranu), **ogólne kryteria akceptacji/gotowości** do wdrożenia **całego produktu**)
+### Wybranych elementów
+
+![Kryteria akceptacji #1](./Kryteria_1.png)
+Kryteria akceptacji elementu #1.
+
+![Kryteria akceptacji #3](./Kryteria_3.png)
+Kryteria akceptacji elementu #3.
+
+![Kryteria akceptacji #4](./Kryteria_4.png)
+Kryteria akceptacji elementu #4.
+
+![Kryteria akceptacji #6](./Kryteria_6.png)
+Kryteria akceptacji elementu #6.
+
+### Całego produktu
+
+Projekt zostanie uznany za ukończony, gdy spełnione zostaną kryteria akceptacji dla wszystkich elementów o priorytecie 1 oraz 2.
 
 ## 6. Definicja ukończenia
 
-(pierwsza proponowana wersja **definicji ukończenia elementu backlogu** produktu (ang. **Definition of Done**, DoD))
+Element backlogu produktu jest ukończony gdy:
+
+1) Napisano kod (bądź dokument w przypadku elementów nie programistycznych).
+1) Zmiany umieszczono w repozytorium na dedykowanej gałęzi roboczej i utworzono dla nich Pull Request.
+1) Kod (bądź dokument) został sprawdzony i zatwierdzony przez wszystkich członków zespołu.
+1) Po zatwierdzeniu zmian Pull Request został pomyślnie scalony (merge) z główną gałęzią repozytorium.
+1) Zaktualizowano stan zadania w backlogu produktu.
