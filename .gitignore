@@ -1,3 +1,7 @@
+# ---------------------------------------
+#           ----- Godot -----
+# ---------------------------------------
+
 # Godot 4+ specific ignores
 .godot/
 .nomedia
@@ -15,6 +19,48 @@ export_credentials.cfg
 data_*/
 mono_crash.*.json
 
+# ---------------------------------------
+#           ----- LaTeX -----
+# ---------------------------------------
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fmt
+*.fot
+*.cb
+*.cb2
 
-## ADDED
+# Bibliography (Biber & BibLaTeX)
+*.bbl
+*.bcf
+*.blg
+*-blx.aux
+*-blx.bib
+*.run.xml
+
+# Latexmk & SyncTeX specific
+*.fdb_latexmk
+*.synctex
+*.synctex(busy)
+*.synctex.gz
+*.synctex.gz(busy)
+*.pdfsync
+
+# XeLaTeX specific
+*.xdv
+
+# OS & Editor generated (Optional but recommended)
+.DS_Store
+*.swp
+
+
+# ---------------------------------------
+#           ----- Added -----
+# ---------------------------------------
 .obsidian
+
+
