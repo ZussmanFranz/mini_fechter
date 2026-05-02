@@ -4,7 +4,7 @@
 Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania problemu badawczego i docelowego użytkownika. W poniższym rozdziale określono wymagania funkcjonalne i niefunkcjonalne systemu oprogramowania, przygotowano macierz kryteriów akceptacji oraz przedstawiono harmonogram procesu wytwórczego.
 
 \section{Cel systemu i docelowy użytkownik}
-Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania. Dostarczony moduł kodowy jest zaprojektowany z myślą o modułowości, co ułatwia ewentualne przeniesienie klas planera do nowo powstających komercyjnych produkcji w ekosystemie Godot.
+Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania. Dostarczony moduł kodowy pozwala na ewentualne przeniesienie klas planera do nowo powstających komercyjnych produkcji w ekosystemie Godot.
 
 \section{Specyfikacja wymagań oprogramowania}
 Na podstawie założeń analitycznych zdefiniowano pakiet wymagań, w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
@@ -18,14 +18,13 @@ Na podstawie założeń analitycznych zdefiniowano pakiet wymagań, w oparciu o 
         \textbf{ID} & \textbf{Opis wymagania} \\ \hline
         \multicolumn{2}{|c|}{\textit{Wymagania funkcjonalne}} \\ \hline
         WF1 & Mechanika klasy \texttt{GOAPPlanner} musi pobierać informacje o środowisku agenta i automatycznie wyszukiwać łańcuch zadowalających akcji w grafie poszukiwań. \\ \hline
-        WF2 & Oprogramowanie musi umożliwiać konfigurację kosztu operacyjnego, warunków początkowych i stanów końcowych (efektów) osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
+        WF2 & Oprogramowanie musi umożliwiać konfigurację kosztu operacyjnego, warunków początkowych i efektów końcowych osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
         WF3 & Aplikacja musi implementować okno interfejsu (tryb deweloperski UI) umożliwiające natychmiastową nadpisanie wartości parametrów życiowych agenta w locie. \\ \hline
         WF4 & Aplikacja musi zwracać w panelu dewelopera komunikat tekstowy prezentujący poszczególne zadania będące w aktualnym planie wykonywanym przez agenta. \\ \hline
-        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą sposób integracji modułu GOAP ze środowiskiem Godot. \\ \hline
+        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą implementację modułu GOAP w środowisku Godot. \\ \hline
         \multicolumn{2}{|c|}{\textit{Wymagania niefunkcjonalne}} \\ \hline
         WN1 & System zostanie zaimplementowany z wykorzystaniem języka GDScript działającym w środowisku silnika Godot Engine (wersja z gałęzi 4.x). \\ \hline
-        WN2 & Przeliczanie optymalnej ścieżki algorytmem w przypadku pięciu akcji w puli nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
-        WN3 & Obliczenia heurystyczne nie powinny przekraczać średniego czasu wykonania rzędu 15 ms dla zadeklarowanej optymalnej próby, zapobiegając zamrożeniom wątku. \\ \hline
+        WN2 & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
     \end{tabular}
 \end{table}
 
@@ -40,10 +39,10 @@ Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Defini
         \hline
         \textbf{ID} & \textbf{Kryterium akceptacji} & \textbf{Powiązane} \\ \hline
         KA1 & Agent poprawnie generuje plan dla celu możliwego do osiągnięcia w zadanej przestrzeni symulacyjnej. & WF1, WF2 \\ \hline
-        KA2 & Brak możliwej do wyznaczenia ścieżki planowania skutkuje przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & WF1, WN3 \\ \hline
+        KA2 & Brak możliwej do wyznaczenia ścieżki planowania skutkuje przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & WF1, WF3 \\ \hline
         KA3 & Ręczna zmiana modyfikatora statystyk w oknie trybu deweloperskiego natychmiast przerywa bieg agenta i wymusza procedurę re-planowania. & WF3, WF4 \\ \hline
         KA4 & Symulacja dla 5 agentów zachowuje płynność logiki silnika na poziomie 60 FPS. & WN2 \\ \hline
-        KA5 & Repozytorium GitHub posiada wbudowaną strukturę plików z językiem znaczników Markdown zawierającą instrukcje architektoniczne. & WF5 \\ \hline
+        KA5 & Repozytorium GitHub posiada wbudowaną dokumentację w języku Markdown, w pełni obejmującą cały zaimplementowany system. & WF5 \\ \hline
     \end{tabular}
 \end{table}
 
@@ -52,7 +51,7 @@ Proces powstawania pracy realizowano przez dwuosobowy zespół wykorzystujący m
 
 Repozytorium kodu zarządzane było przez członków w trybie prywatnym na czas iteracji wytwórczych, ze statusem przygotowania do wdrożenia w formie publicznej z końcem trwania prac akademickich. Harmonogram iteracji przedstawiał się następująco:
 \begin{itemize}
-    \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych.
-    \item \textbf{Czerwiec -- Sierpień 2026}: Zasadnicza implementacja modułu GOAP w języku GDScript, ułożenie infrastruktury świata 2D i trybu deweloperskiego.
-    \item \textbf{Wrzesień 2026 -- Styczeń 2027}: Testy wydajności, uzupełnianie interaktywnej dokumentacji (Markdown/Obsidian), ostateczna walidacja, przygotowanie recenzowanej pracy pisemnej do obrony.
+    \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych oraz stworzenie prezentacji przedstawiającej te 3 algorytmy.
+    \item \textbf{Czerwiec -- Wrzesień 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
+    \item \textbf{Październik 2026 -- Styczeń 2027}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikowanie repozytoria i przygotowanie recenzowanej pracy pisemnej do obrony.
 \end{itemize}

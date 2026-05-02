@@ -1,22 +1,21 @@
 \chapter{Przegląd technologii i istniejących rozwiązań}
 \label{chap:tech_review}
 
-Rozdział ten jest dedykowany ogólnemu przeglądowi technologii wspierających proces tworzenia oprogramowania z zakresu elektronicznej rozrywki. Ponadto dokonano w nim analizy literatury oraz dostępnych rozwiązań otwartych dla popularnych silników gier pod kątem ich użyteczności edukacyjnej.
+Rozdział ten jest dedykowany ogólnemu przeglądowi technologii wspierających proces tworzenia oprogramowania z zakresu gier komputerowych. Ponadto dokonano w nim analizy literatury oraz dostępnych rozwiązań otwartych dla popularnych silników gier pod kątem ich użyteczności edukacyjnej.
 
 \section{Silniki gier komputerowych i środowisko Godot}
-Osiągnięcie odpowiedniej wydajności współczesnej inżynierii gier wideo jest nierozerwalnie połączone z wykorzystaniem zintegrowanych platform środowiskowych (ang. \textit{game engines}) \cite{game_engine_arch}. Moduły sztucznej inteligencji wymagają warstwy fizycznej, która dostarczy systemowi odpowiednich bodźców i kolizji. Godot Engine jest darmowym systemem wspieranym przez rozwiązania w otwartym kodzie źródłowym, charakteryzującym się wysoką elastycznością integracyjną \cite{godot_engine}. Oferuje on organizację projektu opartą na drzewie węzłów (ang. \textit{nodes}) i dysponuje dedykowanym, wysokopoziomowym językiem skryptowym GDScript, który pozwala na szybkie wytwarzanie prototypów.
+Osiągnięcie odpowiedniej wydajności współczesnej inżynierii gier wideo jest nierozerwalnie połączone z wykorzystaniem zintegrowanych środowisk programistycznych połączonych z silnikami gier (ang. \textit{game engines}) \cite{game_engine_arch}. Moduły sztucznej inteligencji wymagają warstwy fizycznej, która dostarczy systemowi odpowiednich bodźców i kolizji. Godot Engine jest darmowym systemem o otwartym kodzie źródłowym, charakteryzującym się wysoką elastycznością integracyjną \cite{godot_engine}. Oferuje on organizację projektu opartą na drzewie węzłów (ang. \textit{nodes}) i scen (ang. \textit{scenes}) i dysponuje dedykowanym, wysokopoziomowym językiem skryptowym GDScript, który pozwala na szybkie wytwarzanie prototypów.
 
 \section{Narzędzia wspomagające pracę deweloperską}
 Zgodnie z dobrymi praktykami zapewnienia kontroli wersji oraz jakości w zespołach rozproszonych \cite{sommerville_se}, standardem w branży IT stało się wykorzystywanie zaawansowanych systemów wersjonowania i zarządzania wiedzą:
 \begin{itemize}
     \item \textbf{Git oraz platforma GitHub} -- fundament zarządzania kodem umożliwiający śledzenie rewizji oraz asynchroniczne łączenie modułów napisanych przez różnych inżynierów (tzw. żądania PR -- ang. pull request) \cite{github_docs}.
     \item \textbf{Visual Studio Code (VSCode)} -- wszechstronny edytor tekstu wspierający walidację składni dla licznych języków poprzez dedykowane rozszerzenia \cite{vscode_docs}.
-    \item \textbf{Obsidian} -- system zarządzania wiedzą bazujący na języku znaczników Markdown, wykorzystywany szeroko do tworzenia interaktywnej dokumentacji oprogramowania.
     \item \textbf{Trello i Miro} -- platformy organizacji zwinnej, pozwalające na projektowanie architektury i modelowanie tablic Kanban.
     \item \textbf{Adobe Photoshop i Krita} -- w branży wizualnej służą do profesjonalnej obróbki grafiki 2D i tworzenia tak zwanych \textit{sprite'ów} (obiektów rastrowych stanowiących wizualną interpretację agenta logicznego na scenie).
 \end{itemize}
 
 \section{Istniejące rozwiązania GOAP w publicznych repozytoriach}
-Podczas weryfikacji aktualnego stanu rozwiązań przeanalizowano repozytoria oraz pakiety tworzone przez społeczność (w tym repozytoria udostępniane na platformie GitHub) \cite{github_docs}. W kontekście implementacji GOAP dla silników otwartych ujawnia się powtarzający schemat braków rynkowych. Istniejące moduły dostarczane są głównie jako zamknięte wtyczki integrujące się głęboko z głównym edytorem, co nakłada na twórcę rygor nauki zewnętrznego API autora modułu. 
+Podczas weryfikacji aktualnego stanu rozwiązań przeanalizowano repozytoria oraz pakiety tworzone przez społeczność (w tym repozytoria udostępniane na platformie GitHub) \cite{github_docs}. W kontekście implementacji GOAP dla silników otwartych ujawnia się brak rozwiązań rynkowych. Istniejące moduły dostarczane są głównie jako zamknięte wtyczki integrujące się głęboko z głównym edytorem, co nakłada na twórcę rygor nauki zewnętrznego API autora modułu. 
 
 Zauważalny jest silny deficyt implementacji szkoleniowych, które zamiast jedynie dostarczać kod, oferowałyby w pełni zbudowane środowisko testowe. Taka piaskownica pozwalałaby na walidację zachowania agentów bez wymuszania na twórcy programowania wizualizacji od zera. Odpowiedzią na opisaną lukę jest właśnie opracowywany projekt autorski.
