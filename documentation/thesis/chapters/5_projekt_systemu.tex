@@ -1,0 +1,93 @@
+\chapter{Projekt systemu}
+\label{chap:system_design}
+
+W niniejszym rozdziale ujęto formalny opis projektowy warstwy logicznej oraz interfejsu. Zaprezentowano schematy UML oraz procedury pseudokodu definiujące ramy działania algorytmu wyliczającego zadania w wyizolowanej przestrzeni komponentów strukturalnych.
+
+\section{Architektura systemu i przepływ danych}
+Topologia rozwiązania zakłada wyraźne odizolowanie klasycznych procedur aktualizacji obiektu w świecie fizycznym silnika Godot od skryptów analizujących logikę najniższego kosztu. Agent połączony jest za pomocą sygnałów środowiskowych z globalnym rejestrem wiedzy. 
+
+\begin{figure}[h]
+    \centering
+    % Wstaw do folderu images odpowiedni diagram zapisany jako architektura.png
+    \includegraphics[width=0.8\textwidth]{images/architektura.png}
+    \caption{Diagram architektury komponentów modułu GOAP i środowiska węzłów}
+    \label{fig:architektura}
+\end{figure}
+
+Jak ukazuje rys. \ref{fig:architektura}, dane transmitowane są pomiędzy węzłami decyzyjnymi agenta a bazą środowiskową. Sygnały wysyłane z interfejsu trybu deweloperskiego modyfikują klasę środowiska bezpośrednio, omijając kolejkę fizyki, co zapewnia zjawisko natychmiastowego przerwania wykonywanej uprzednio pracy przez agenta NPC.
+
+\section{Diagram przypadków użycia}
+Moduł trybu deweloperskiego w środowisku wirtualnym przewiduje rolę dla określonego aktora (inżyniera lub gracza-testera). Zbiór dopuszczalnych interakcji z aplikacją zilustrowano w notacji diagramu przypadków użycia UML na rys. \ref{fig:usecases}.
+
+\begin{figure}[h]
+    \centering
+    % Wstaw diagram usecases.png
+    \includegraphics[width=0.8\textwidth]{images/kawunia.png}
+    \caption{Diagram przypadków użycia w aplikacji demonstracyjnej i trybie deweloperskim}
+    \label{fig:usecases}
+\end{figure}
+
+Zdefiniowano między innymi możliwość resetowania symulacji, obserwację wygenerowanego łańcucha operacyjnego w panelu kontrolnym oraz modyfikację parametrów życiowych postaci za pomocą dedykowanych suwaków interfejsu graficznego GUI.
+
+\section{Modelowanie obiektów i diagram klas}
+Wydzielenie struktur klasowych jest niezbędnym etapem planowania modelu sztucznej inteligencji. Struktura zaimplementowana w języku GDScript odzwierciedla relacje zaprezentowane na diagramie klas (rys. \ref{fig:klasy}). 
+
+\begin{figure}[h]
+    \centering
+    % Wstaw diagram klasy.png
+    \includegraphics[width=0.8\textwidth]{images/kawunia.png}
+    \caption{Diagram klas modułu odpowiedzialnego za generowanie sekwencji logiki działania}
+    \label{fig:klasy}
+\end{figure}
+
+\begin{itemize}
+    \item \texttt{GOAPPlanner} – centralny komponent planowania. Pobiera \texttt{action\_pool} oraz stan początkowy, zwracając uporządkowaną tablicę referencji akcji poprzez metodę \texttt{plan\_action\_chain()}.
+    \item \texttt{GOAPAction} – reprezentuje wyizolowany wycinek zachowania. Definiuje zmienną \texttt{cost} (waga używana przez algorytm), warunki wstępne \texttt{preconditions} oraz przewidywane rezultaty \texttt{effects}.
+    \item \texttt{WorldState} – przechowująca stan struktura operująca tablicami asocjacyjnymi, modyfikowalna z zewnątrz w celach testowych.
+\end{itemize}
+
+\section{Projekt interfejsu trybu deweloperskiego}
+Projekt zakładał naniesienie warstwy interfejsu (Canvas) na rzut z kamery 2D w taki sposób, by nie przysłaniać obszaru symulacji ruchu postaci (rys. \ref{fig:ui_mockup}). W bocznym obszarze okna ułożono listę wskaźników postępu obrazujących poziomy potrzeb agenta (np. zasób zmęczenia, zasób sytości). Tuż obok wygospodarowano kontener tekstowy prezentujący na żywo strukturę wykonywanego ciągu wyliczonego przez klasę \texttt{GOAPPlanner}.
+
+\begin{figure}[h]
+    \centering
+    % Wstaw mockup (zrzut ekranu UI) ui_mockup.png
+    \includegraphics[width=0.8\textwidth]{images/kawunia.png}
+    \caption{Projekt graficznego interfejsu użytkownika w trybie deweloperskim}
+    \label{fig:ui_mockup}
+\end{figure}
+
+\section{Pseudokod algorytmu planowania A-star}
+Silnik napędzający analizę celów zaimplementowano z wykorzystaniem wariantu algorytmu wyszukiwania najkrótszej drogi A* (tzw. A-star) w przestrzeni dyskretnych stanów \cite{hart_astar}. Procedura przeszukuje dostępne akcje, aplikując na bieżąco ich efekty na tymczasowy bufor wiedzy i oceniając uzyskany koszt. Proces planowania w ujęciu sformalizowanym zaprezentowano w alg. \ref{alg:goap}.
+
+\begin{algorithm}[h]
+\caption{Wyznaczanie sekwencji akcji GOAP metodą A* z heurystyką kosztową}
+\label{alg:goap}
+\begin{algorithmic}[1]
+\Require Zbiór możliwych akcji $A$, aktualny stan świata $S$, stan pożądany celu $C$
+\Ensure Tablica sekwencji akcji $Plan$ lub $NULL$, gdy cel jest niemożliwy do osiągnięcia
+\State $OpenList \gets \emptyset$
+\State $ClosedList \gets \emptyset$
+\State Dodaj stan $S$ do $OpenList$ z łącznym kosztem $g=0$
+\While{$OpenList$ nie jest puste}
+    \State $Node \gets$ wyciągnij stan z $OpenList$ o najniższym koszcie sumarycznym
+    \If{$Node$ spełnia zmienne zawarte w stanie celu $C$}
+        \State \Return Ścieżkę akcji odtwarzając relacje rodziców od $Node$ do $S$
+    \EndIf
+    \State Przenieś $Node$ do zboru sprawdzonego $ClosedList$
+    \For{każdej akcji $a \in A$}
+        \If{warunki $preconditions$ akcji $a$ są spełnione w stanie $Node$}
+            \State Zastosuj \textit{effects} z akcji $a$ na nowy węzeł tymczasowy $NewNode$
+            \State Zwiększ koszt całkowity $NewNode$ o wartość \texttt{cost} akcji $a$
+            \If{$NewNode \notin ClosedList$}
+                \State Zaktualizuj referencję rodzica w $NewNode$ wskazującą na akcję $a$
+                \State Dodaj $NewNode$ do zbioru $OpenList$ do dalszej eksploracji
+            \EndIf
+        \EndIf
+    \EndFor
+\EndWhile
+\State \Return $NULL$ \Comment{Stan bez możliwej do wyznaczenia ścieżki w podanym środowisku}
+\end{algorithmic}
+\end{algorithm}
+
+W przypadku braku możliwej do ułożenia kombinacji przejść algorytm zwraca wartość $NULL$ w kroku 21 procedury. Takie rozwiązanie zapobiega przerwaniu działania aplikacji błędem wykonania (ang. \textit{crash}), umożliwiając agentowi podjęcie próby zrealizowania alternatywnego, mniej priorytetowego celu operacyjnego.
