@@ -4,44 +4,26 @@
 Niniejszy rozdział streszcza wyniki kodowania podsystemów oraz prezentuje metodologię i wyniki testów oprogramowania. Omówiono specyfikację środowiska testowego, pomiary wydajności i przeprowadzono weryfikację realizacji macierzy wymagań, a także walidację docelową produktu.
 
 \section{Szczegóły implementacji modułu}
-Wdrożenie architektury w języku GDScript oparło się o system instancjonowania silnika Godot. Klasa główna postaci dziedziczy po obiekcie przestrzennego detektora kolizji (klasa wbudowana \texttt{CharacterBody2D}), podczas gdy akcje to dedykowane zasoby dziedziczące parametry \texttt{Resource}. Odseparowanie logiki GOAP od samej warstwy 2D polega na wykorzystaniu sygnałów (wzorzec Obserwatora) do przesyłania polecenia przeliczenia planu dopiero wtedy, gdy klasa środowiska rozgłosi informację o modyfikacji parametru (np. zniknięciu pożywienia).
+
+TODO
 
 \section{Środowisko testowe i pomiary wydajności}
 Ponieważ planowanie przeszukujące graf stanów na dużym zbiorze rodzi ryzyko obciążenia wątku procesora \cite{millington_ai}, przeprowadzono testy wydajności. Pomiary wykonano na sprzętowym stanowisku testowym wyposażonym w system Windows 11, procesor wielordzeniowy (architektura x64, 3.2 GHz) oraz 16 GB pamięci RAM. Wykorzystano silnik kompilacji w edycji Godot 4.2. Pomiary czasu generacji ścieżki badano narzędziem \textit{Godot Engine Profiler}. Zestawienie w tabeli \ref{tab:wyniki_fps} odnosi się do uśrednionego czasu poszukiwań przy 20 powtórzeniach każdego ze scenariuszy testowych.
 
 \begin{table}[h]
     \centering
-    \caption{Pomiary wydajnościowe algorytmu podczas wyznaczania łańcuchów logiki}
+    \caption{Pomiary wydajnościowe algorytmu podczas wyznaczania łańcuchów logiki TODO}
     \label{tab:wyniki_fps}
     \begin{tabular}{|c|c|c|c|c|}
         \hline
         \textbf{Zmienna badawcza} & \textbf{Pula wariantów} & \textbf{Liczba celów} & \textbf{Średni czas [ms]} & \textbf{Metryka płynności} \\ \hline
-        1 agent & 5 akcji & 2 cele & 0.82 ms & stabilne 60 FPS \\ \hline
-        5 agentów & 10 akcji & 4 cele & 2.14 ms & stabilne 60 FPS \\ \hline
-        25 agentów & 15 akcji & 5 celów & 12.30 ms & 59 - 60 FPS \\ \hline
+        1 agent & - & - & - & - \\ \hline
+        5 agentów & - & - & - & - \\ \hline
+        25 agentów & - & - & - & - \\ \hline
     \end{tabular}
 \end{table}
 
 \section{Weryfikacja osiągnięcia założeń projektowych}
-Integralność powstałego oprogramowania zbadano w zestawieniu z macierzą specyfikacji wypracowaną w rozdziale 4. Pełna procedura weryfikacyjna dla wymagań funkcjonalnych (WF) i niefunkcjonalnych (WN), poparta dowodami z testów manualnych i systemowych, wykazała zrealizowanie celów. Wyniki ujęto w tab. \ref{tab:weryfikacja_macierz}.
+Integralność powstałego oprogramowania zbadano w zestawieniu z macierzą specyfikacji wypracowaną w rozdziale 4.
 
-\begin{table}[h]
-    \centering
-    \caption{Macierz weryfikacji wdrożenia wymagań systemowych}
-    \label{tab:weryfikacja_macierz}
-    \begin{tabular}{|c|p{4cm}|p{2cm}|p{4cm}|}
-        \hline
-        \textbf{ID Wym.} & \textbf{Metoda testowania} & \textbf{Wynik} & \textbf{Uwagi} \\ \hline
-        WF1 & Testy procedury A* w edytorze kodu silnika. & Spełnione & Planer autonomicznie wyznacza graf i zwraca poprawną listę. Zwraca bezpieczny bufor NULL przy braku drogi. \\ \hline
-        WF2 & Modyfikacja tablicy \texttt{cost} dla skryptu \texttt{GOAPAction}. & Spełnione & Narzucone odrębne koszty skutecznie zmieniają preferencje silnika decyzyjnego. \\ \hline
-        WF3 & Zmiana suwaków w panelu UI. & Spełnione & Agent porzuca wykonywaną czynność w przeciągu trwania 1 klatki aktualizacji. \\ \hline
-        WF4 & Inspekcja komunikatów tekstowych po prawej stronie ekranu 2D. & Spełnione & Moduł deweloperski drukuję poprawnie zrzuconą tablicę ciągów znaków (nazwy akcji). \\ \hline
-        WF5 & Analiza wdrożenia dokumentacji do platformy. & Spełnione & Repozytorium GitHub zostało wyposażone w zwięzłe pliki Markdown opisujące integrację kodu. \\ \hline
-        WN1 & Uruchomienie kompilacji. & Spełnione & Kod zachowuje poprawność semantyczną w GDScript i strukturach Godot 4. \\ \hline
-        WN2 & Wyniki profilera (patrz tab. 6.1) w próbie dla 5 agentów. & Spełnione & W pomiarach uzyskano 60 FPS na jednostce testowej, bez blokad wątku. \\ \hline
-        WN3 & Mierzenie wywołań w milisekundach przez debugger silnika Godot. & Spełnione & Najdłuższa pętla nie przekroczyła wartości 15 ms, utrzymując się w strefie bezpiecznej dla grafiki. \\ \hline
-    \end{tabular}
-\end{table}
-
-\section{Walidacja docelowa modułu w środowisku deweloperskim}
-W ramach ostatecznej weryfikacji użyteczności produktu przeprowadzono badanie w postaci walidacji docelowej. Zespół zrealizował eksperymenty (tzw. testy eksploracyjne) polegające na ułożeniu scenariusza symulującego działanie docelowego twórcy gier niezależnych. Eksperyment potwierdził gotowość produkcyjną – środowisko w postaci zamkniętego trybu demonstracyjnego poprawnie i transparentnie w locie zmienia swoje intencje na skutek podrzucenia do świata nowej formy pożywienia. Uznano, że aplikacja z pełnym sukcesem pełni rolę piaskownicy edukacyjnej dla technologii planowania zorientowanego.
+TODO
