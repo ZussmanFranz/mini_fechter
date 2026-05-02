@@ -1,10 +1,30 @@
+% !TEX program = lualatex
 % Wczytanie szablonu
 \documentclass[nostrict]{Szablon}
 
 % Definicja dokumentu
 \usepackage[unicode=true]{hyperref}
-\newcommand\PDFtitle{Tytuł pracy}
-\newcommand\PDFauthors{Imie Nazwisko}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tabularx}
+\usepackage{pdfpages} % Do dodania strony tytułowej z MojaPG
+
+% Naprawa formatowania daty dostępu w bibliografii (biblatex)
+\DeclareFieldFormat{urldate}{\mkbibparens{dostęp: #1}}
+
+% Naprawa podpisów rysunków i tabel (usunięcie dwukropka na rzecz kropki, dodanie skrótów)
+\usepackage{caption}
+\captionsetup[figure]{name=Rys., labelsep=period}
+\captionsetup[table]{name=Tab., labelsep=period}
+
+% Zmiana nazw dla pakietu algorithm na język polski
+\makeatletter
+\renewcommand{\ALG@name}{Algorytm}
+\renewcommand{\listalgorithmname}{Wykaz algorytmów}
+\makeatother
+
+\newcommand\PDFtitle{Implementacja algorytmu Goal Oriented Action Planning}
+\newcommand\PDFauthors{Yauheni Pyryeu, Matsvei Kasparovich}
 \hypersetup{
   pdftitle={\PDFtitle},
   pdfauthor={\PDFauthors},
