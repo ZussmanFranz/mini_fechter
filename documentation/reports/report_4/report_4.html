@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>report_4.md</title>
+<meta http-equiv="Content-type" content="text/html;charset=UTF-8">
+
+<style>
+/* https://github.com/microsoft/vscode/blob/master/extensions/markdown-language-features/media/markdown.css */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+body {
+	font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif);
+	font-size: var(--vscode-markdown-font-size, 14px);
+	padding: 0 26px;
+	line-height: var(--vscode-markdown-line-height, 22px);
+	word-wrap: break-word;
+}
+
+#code-csp-warning {
+	position: fixed;
+	top: 0;
+	right: 0;
+	color: white;
+	margin: 16px;
+	text-align: center;
+	font-size: 12px;
+	font-family: sans-serif;
+	background-color:#444444;
+	cursor: pointer;
+	padding: 6px;
+	box-shadow: 1px 1px 1px rgba(0,0,0,.25);
+}
+
+#code-csp-warning:hover {
+	text-decoration: none;
+	background-color:#007acc;
+	box-shadow: 2px 2px 2px rgba(0,0,0,.25);
+}
+
+body.scrollBeyondLastLine {
+	margin-bottom: calc(100vh - 22px);
+}
+
+body.showEditorSelection .code-line {
+	position: relative;
+}
+
+body.showEditorSelection .code-active-line:before,
+body.showEditorSelection .code-line:hover:before {
+	content: "";
+	display: block;
+	position: absolute;
+	top: 0;
+	left: -12px;
+	height: 100%;
+}
+
+body.showEditorSelection li.code-active-line:before,
+body.showEditorSelection li.code-line:hover:before {
+	left: -30px;
+}
+
+.vscode-light.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.15);
+}
+
+.vscode-light.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(0, 0, 0, 0.40);
+}
+
+.vscode-light.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-dark.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.4);
+}
+
+.vscode-dark.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 255, 255, 0.60);
+}
+
+.vscode-dark.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+.vscode-high-contrast.showEditorSelection .code-active-line:before {
+	border-left: 3px solid rgba(255, 160, 0, 0.7);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line:hover:before {
+	border-left: 3px solid rgba(255, 160, 0, 1);
+}
+
+.vscode-high-contrast.showEditorSelection .code-line .code-line:hover:before {
+	border-left: none;
+}
+
+img {
+	max-width: 100%;
+	max-height: 100%;
+}
+
+a {
+	text-decoration: none;
+}
+
+a:hover {
+	text-decoration: underline;
+}
+
+a:focus,
+input:focus,
+select:focus,
+textarea:focus {
+	outline: 1px solid -webkit-focus-ring-color;
+	outline-offset: -1px;
+}
+
+hr {
+	border: 0;
+	height: 2px;
+	border-bottom: 2px solid;
+}
+
+h1 {
+	padding-bottom: 0.3em;
+	line-height: 1.2;
+	border-bottom-width: 1px;
+	border-bottom-style: solid;
+}
+
+h1, h2, h3 {
+	font-weight: normal;
+}
+
+table {
+	border-collapse: collapse;
+}
+
+table > thead > tr > th {
+	text-align: left;
+	border-bottom: 1px solid;
+}
+
+table > thead > tr > th,
+table > thead > tr > td,
+table > tbody > tr > th,
+table > tbody > tr > td {
+	padding: 5px 10px;
+}
+
+table > tbody > tr + tr > td {
+	border-top: 1px solid;
+}
+
+blockquote {
+	margin: 0 7px 0 5px;
+	padding: 0 16px 0 10px;
+	border-left-width: 5px;
+	border-left-style: solid;
+}
+
+code {
+	font-family: Menlo, Monaco, Consolas, "Droid Sans Mono", "Courier New", monospace, "Droid Sans Fallback";
+	font-size: 1em;
+	line-height: 1.357em;
+}
+
+body.wordWrap pre {
+	white-space: pre-wrap;
+}
+
+pre:not(.hljs),
+pre.hljs code > div {
+	padding: 16px;
+	border-radius: 3px;
+	overflow: auto;
+}
+
+pre code {
+	color: var(--vscode-editor-foreground);
+	tab-size: 4;
+}
+
+/** Theming */
+
+.vscode-light pre {
+	background-color: rgba(220, 220, 220, 0.4);
+}
+
+.vscode-dark pre {
+	background-color: rgba(10, 10, 10, 0.4);
+}
+
+.vscode-high-contrast pre {
+	background-color: rgb(0, 0, 0);
+}
+
+.vscode-high-contrast h1 {
+	border-color: rgb(0, 0, 0);
+}
+
+.vscode-light table > thead > tr > th {
+	border-color: rgba(0, 0, 0, 0.69);
+}
+
+.vscode-dark table > thead > tr > th {
+	border-color: rgba(255, 255, 255, 0.69);
+}
+
+.vscode-light h1,
+.vscode-light hr,
+.vscode-light table > tbody > tr + tr > td {
+	border-color: rgba(0, 0, 0, 0.18);
+}
+
+.vscode-dark h1,
+.vscode-dark hr,
+.vscode-dark table > tbody > tr + tr > td {
+	border-color: rgba(255, 255, 255, 0.18);
+}
+
+</style>
+
+<style>
+/* Tomorrow Theme */
+/* http://jmblog.github.com/color-themes-for-google-code-highlightjs */
+/* Original theme - https://github.com/chriskempson/tomorrow-theme */
+
+/* Tomorrow Comment */
+.hljs-comment,
+.hljs-quote {
+	color: #8e908c;
+}
+
+/* Tomorrow Red */
+.hljs-variable,
+.hljs-template-variable,
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-regexp,
+.hljs-deletion {
+	color: #c82829;
+}
+
+/* Tomorrow Orange */
+.hljs-number,
+.hljs-built_in,
+.hljs-builtin-name,
+.hljs-literal,
+.hljs-type,
+.hljs-params,
+.hljs-meta,
+.hljs-link {
+	color: #f5871f;
+}
+
+/* Tomorrow Yellow */
+.hljs-attribute {
+	color: #eab700;
+}
+
+/* Tomorrow Green */
+.hljs-string,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-addition {
+	color: #718c00;
+}
+
+/* Tomorrow Blue */
+.hljs-title,
+.hljs-section {
+	color: #4271ae;
+}
+
+/* Tomorrow Purple */
+.hljs-keyword,
+.hljs-selector-tag {
+	color: #8959a8;
+}
+
+.hljs {
+	display: block;
+	overflow-x: auto;
+	color: #4d4d4c;
+	padding: 0.5em;
+}
+
+.hljs-emphasis {
+	font-style: italic;
+}
+
+.hljs-strong {
+	font-weight: bold;
+}
+</style>
+
+<style>
+/*
+ * Markdown PDF CSS
+ */
+
+ body {
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", "Ubuntu", "Droid Sans", sans-serif, "Meiryo";
+	padding: 0 12px;
+}
+
+pre {
+	background-color: #f8f8f8;
+	border: 1px solid #cccccc;
+	border-radius: 3px;
+	overflow-x: auto;
+	white-space: pre-wrap;
+	overflow-wrap: break-word;
+}
+
+pre:not(.hljs) {
+	padding: 23px;
+	line-height: 19px;
+}
+
+blockquote {
+	background: rgba(127, 127, 127, 0.1);
+	border-color: rgba(0, 122, 204, 0.5);
+}
+
+.emoji {
+	height: 1.4em;
+}
+
+code {
+	font-size: 14px;
+	line-height: 19px;
+}
+
+/* for inline code */
+:not(pre):not(.hljs) > code {
+	color: #C9AE75; /* Change the old color so it seems less like an error */
+	font-size: inherit;
+}
+
+/* Page Break : use <div class="page"/> or <div class="page"></div> to insert page break
+-------------------------------------------------------- */
+.page {
+	page-break-after: always;
+}
+
+</style>
+
+<script src="https://unpkg.com/mermaid/dist/mermaid.min.js"></script>
+</head>
+<body>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: document.body.classList.contains('vscode-dark') || document.body.classList.contains('vscode-high-contrast')
+          ? 'dark'
+          : 'default'
+    });
+  </script>
+<h1 id="kanban-tablica-kanban">Kanban: Tablica Kanban</h1>
+<h2 id="1-o-projekcie-i-produkcie">1. O projekcie i produkcie</h2>
+<h3 id="nazwa-projektu">Nazwa projektu</h3>
+<p>Implementacja algorytmu Goal Oriented Action Planning</p>
+<h3 id="adresowany-problem">Adresowany problem</h3>
+<p>Porównanie algorytmów sterowania postaci w grach komputerowych.</p>
+<h3 id="obszar-zastosowania">Obszar zastosowania</h3>
+<p>Gry komputerowe.</p>
+<h3 id="cel-i-zakres-projektu">Cel i zakres projektu</h3>
+<p>Celem pracy jest analiza algorytmów sterowania zachowaniem postaci w grach komputerowych, ze szczególnym uwzględnieniem metody Goal Oriented Action Planning (GOAP). Praca obejmuje również porównanie GOAP z dwoma szeroko stosowanymi podejściami: Behavior Tree oraz Finite State Machine, ze wskazaniem ich zalet, ograniczeń i obszarów zastosowań. Dodatkowo w ramach pracy zostanie przygotowany praktyczny przykład implementacji GOAP w prostej grze 2D.</p>
+<p>Cele projektu:</p>
+<ol>
+<li>Przegląd literatury oraz omówienie zasad działania GOAP, Behavior Trees i Finite State Machines.</li>
+<li>Analiza porównawcza algorytmów pod kątem struktury, elastyczności, łatwości rozbudowy i zastosowań w grach.</li>
+<li>Zaprojektowanie i implementacja przykładowego systemu GOAP w autorskiej grze 2D.</li>
+</ol>
+<p>Szczegółowe aspekty implementacji samej gry autorskiej wykraczają poza zakres projektu, dlatego uwzględnione zostaną wyłącznie elementy bezpośrednio związane z implementacją algorytmu GOAP.</p>
+<h3 id="główne-etapy-projektu">Główne etapy projektu</h3>
+<ol>
+<li>Przegląd literatury oraz omówienie zasad działania GOAP, Behavior Trees i Finite State Machines.</li>
+<li>Analiza porównawcza algorytmów pod kątem struktury, elastyczności, łatwości rozbudowy i zastosowań w grach.</li>
+<li>Zaprojektowanie systemu GOAP w autorskiej grze 2D.</li>
+<li>Implementacja systemu GOAP.</li>
+</ol>
+<h2 id="2-stany-zgłoszeńzadań">2. Stany zgłoszeń/zadań</h2>
+<p>Tablica Kanban zawiera następujące kolumny:</p>
+<ol>
+<li>Backlog - ogólny backlog całego projektu.</li>
+<li>To DO - backlog sprintu.</li>
+<li>Doing - zadania wykonywane w tym momencie.</li>
+<li>Code Review - zadania czekające na sprawdzenie. Mimo tego, że nazwa kolumny zawiera słowo &quot;Code&quot;, oznacza ona sprawdzenie poprawności wykonania dowolnego zadania, a nie tylko powązanego z kodem.</li>
+<li>Done - zadania wykonane.</li>
+</ol>
+<p>Diagram przejść między stanami:</p>
+<p><img src="diagram_stanow.jpg" alt="Diagram stanów"></p>
+<h2 id="3-limity-wip-work-in-progress">3. Limity WIP (Work In Progress)</h2>
+<p>Dla kolumny &quot;Doing&quot; ustawiono ograniczenie ilości zadań. Za maksymalną liczbę jednoczesnych zadań przyjęliśmy 3 sztuki. Mimo tego, że mamy tylko 2 osoby w zespole, mogą się wydarzyć sytuacje, w których jedna osoba będzie musiała zająć się dwoma zadaniami jednocześnie, i w takim przypadku odkładanie jednego z zadań z powrotem do kolumny &quot;To Do&quot; nie odzwierciedlało by rzeczywistość.</p>
+<p>Dla kolumny &quot;Code Review&quot; również ustawiliśmy ograniczenie pozwalające na maksymalnie 3 zadania, czekających na sprawdzenie jednocześnie. Będzie to zmuszało zespół do terminowego sprawdzenia zadań, w związku z czym zmniejszy się ilość kolizji i błędów.</p>
+<p>Uwaga, na zrzutach ekranu jest widoczne, że ograniczenie ilości kart dla każdej kolumny jest o 1 wyższe, niż podaliśmy w niniejszym dokumencie. Wynika to z tego, że w systemie Trello ładne nagłówki kolumn są również uznawane za zadania.</p>
+<h2 id="4-tablica-kanban">4. Tablica Kanban</h2>
+<p><img src="kanban.png" alt="Kanban"></p>
+<h2 id="5-metryki-produktywności">5. Metryki produktywności</h2>
+<p>Wybraliśmy 2 główne metryki produktywności:</p>
+<ol>
+<li>Długość realizacji zadań (czas jest mierzony automatycznie po dodaniu zadania do kolumny &quot;Doing&quot;).</li>
+<li>Ilość SP (Story Points) na osobę.</li>
+</ol>
+<p>W ramach tego sprintu rozkład SP wygląda następująco:</p>
+<ol>
+<li>Yauheni Pyryeu - 12 SP.</li>
+<li>Matsvei Kasparovich - 13 SP.</li>
+</ol>
+<p>Niektóre zadania są przypisane do kilku osób jednocześnie, w takim przypadku SP są przyznawane każdej przypisanej osobie.</p>
+
+</body>
+</html>
