@@ -2,7 +2,36 @@
 
 ## 1. O projekcie i produkcie
 
-(krótkie przypomnienie projektu i produktu)
+### Nazwa projektu
+
+Implementacja algorytmu Goal Oriented Action Planning
+
+### Adresowany problem
+
+Porównanie algorytmów sterowania postaci w grach komputerowych.
+
+### Obszar zastosowania
+
+Gry komputerowe.
+
+### Cel i zakres projektu
+
+Celem pracy jest analiza algorytmów sterowania zachowaniem postaci w grach komputerowych, ze szczególnym uwzględnieniem metody Goal Oriented Action Planning (GOAP). Praca obejmuje również porównanie GOAP z dwoma szeroko stosowanymi podejściami: Behavior Tree oraz Finite State Machine, ze wskazaniem ich zalet, ograniczeń i obszarów zastosowań. Dodatkowo w ramach pracy zostanie przygotowany praktyczny przykład implementacji GOAP w prostej grze 2D.
+
+Cele projektu:
+
+1) Przegląd literatury oraz omówienie zasad działania GOAP, Behavior Trees i Finite State Machines.
+2) Analiza porównawcza algorytmów pod kątem struktury, elastyczności, łatwości rozbudowy i zastosowań w grach.
+3) Zaprojektowanie i implementacja przykładowego systemu GOAP w autorskiej grze 2D.
+
+Szczegółowe aspekty implementacji samej gry autorskiej wykraczają poza zakres projektu, dlatego uwzględnione zostaną wyłącznie elementy bezpośrednio związane z implementacją algorytmu GOAP.
+
+### Główne etapy projektu
+
+1) Przegląd literatury oraz omówienie zasad działania GOAP, Behavior Trees i Finite State Machines.
+2) Analiza porównawcza algorytmów pod kątem struktury, elastyczności, łatwości rozbudowy i zastosowań w grach.
+3) Zaprojektowanie systemu GOAP w autorskiej grze 2D.
+4) Implementacja systemu GOAP.
 
 ## 2. Wybrana technika retrospektywy
 
