@@ -1,0 +1,27 @@
+\chapter{Wprowadzenie do sztucznej inteligencji w grach}
+\label{chap:field}
+
+Rozdział ten pełni funkcję bazy teoretycznej niezbędnej do zrozumienia poruszanej problematyki badawczej. Dokonano w nim przeglądu ewolucji systemów decyzyjnych stosowanych w elektronicznej rozrywce oraz szczegółowo przeanalizowano trzy najważniejsze architektury oprogramowania sterującego zachowaniem, badając ich fundamenty algorytmiczne oraz znane ograniczenia inżynieryjne.
+
+\section{Ewolucja sztucznej inteligencji w wirtualnych środowiskach}
+Sztuczna inteligencja implementowana w grach komputerowych realizuje zgoła odmienne założenia niż inteligentne systemy tworzone na potrzeby przemysłu. W inżynierii oprogramowania gier wideo system ma przede wszystkim wykreować iluzję intelektu, dostarczyć odpowiedniego wyzwania oraz zareagować na nieprzewidziane zmienne środowiskowe w czasie rzędu ułamków sekundy, bez nadmiernego zużycia mocy obliczeniowej procesora \cite{buckland_ai}. Przez wiele dekad sterowanie logiką NPC opierało się na wysoce liniowych skryptach warunkowych, z czasem ustępując bardziej modularnym podejściom grafowym. Wymagały tego coraz bardziej złożone otwarte światy gier z segmentu AAA, gdzie postacie niezależne musiały funkcjonować w zmieniającym się ekosystemie.
+
+\section{Maszyna stanów skończonych (FSM)}
+Maszyna stanów skończonych FSM (ang. finite state machine) to koncepcyjnie jedna z najstarszych architektur systemów decyzyjnych w historii informatyki rozrywkowej \cite{fsm_game_programming}. Jej budowa opiera się na definicji zamkniętego zbioru stanów (takich jak spoczynek, patrol, ucieczka, walka).
+
+Kluczowym założeniem architektonicznym FSM jest fakt, że agent w danym cyklu aktualizacji logiki może znajdować się wyłącznie w jednym z tych stanów. Przejście do innego stanu następuje na podstawie spełnienia ścisłych warunków ujętych w grafie przejść (tzw. tranzycji). Największą zaletą FSM jest bardzo niskie użycie procesora (aktualizowana jest logika jedynie aktywnego węzła) oraz łatwość projektowania najprostszych zachowań. Głównym ograniczeniem jest jednak fakt, że liczba możliwych przejść rośnie gwałtownie wraz z liczbą dodawanych stanów, co prowadzi ostatecznie do zjawiska eksplozji kombinatorycznej. Złożone maszyny FSM stają się trudne w modyfikacji, wymagając edycji całego grafu w celu dodania jednego nowego zachowania \cite{millington_ai}.
+
+\section{Drzewa zachowań (BT)}
+Rozwiązaniem problemu eksplozji kombinatorycznej stała się architektura drzew zachowań BT (ang. behavior tree). Szerokie zastosowanie znalazła po pionierskim wdrożeniu w tytule Halo 2, ustalając nowy rynkowy standard deweloperski \cite{halo2_ai}. Mechanika ta nie operuje na płaskiej strukturze stanów powiązanych ze sobą, lecz na modelu hierarchicznym przypominającym drzewo.
+
+W systemie BT sygnał kontrolny przebiega od korzenia, przechodząc przez węzły decyzyjne (kompozytowe: selektory przerywające na pierwszym sukcesie lub sekwencje wykonujące się do pierwszej porażki), aż dotrze do węzłów-liści, które uruchamiają konkretne polecenia silniku \cite{colledanchise_bt}. Modułowa natura BT sprawia, że gotowe gałęzie (np. omijanie przeszkody) mogą być kopiowane pomiędzy agentami. Niemniej, inżynier oprogramowania musi z góry przewidzieć i manualnie powiązać węzły dla każdego potencjalnego scenariusza. Drzewo potrafi zareagować jedynie na stany, dla których zostało uprzednio ułożone we właściwej kolejności.
+
+\section{Goal Oriented Action Planning (GOAP)}
+System GOAP (ang. goal oriented action planning) prezentuje zgoła inną koncepcję, uwalniając twórcę od programowania manualnych powiązań między zachowaniami \cite{orkin_goap}. Architektura ta oddziela to, co postać „może zrobić”, od tego, co „chce zrobić”. Wprowadzona po raz pierwszy w strzelance pierwszoosobowej F.E.A.R. w 2005 roku, technika ta wymusza na deweloperze zdefiniowanie:
+\begin{enumerate}
+    \item Pamięci stanu świata (\texttt{World State}) – zbioru logicznych cech opisujących zjawiska w przestrzeni wirtualnej.
+    \item Celów (\texttt{Goals}) – pożądanych stanów końcowych, które agent chce osiągnąć, uwzględniając priorytetyzację (np. obrona życia jest ważniejsza od zaspokojenia głodu).
+    \item Puli akcji (\texttt{Actions}) – oddzielonych modułów opisujących warunki początkowe (ang. \textit{preconditions}) oraz efekty modyfikujące stan świata po udanym wykonaniu operacji (ang. \textit{effects}).
+\end{enumerate}
+
+Mając zdefiniowaną pulę, scentralizowany moduł planowania (zazwyczaj oparty na algorytmie poszukiwania A* \cite{hart_astar}) w sposób dynamiczny generuje sekwencję kroków. Silnik samodzielnie buduje łańcuch od stanu początkowego do zadanego celu, upewniając się, że efekt akcji poprzedzającej spełnia warunki początkowe kolejnej. To podejście umożliwia tworzenie wysoce emergentnych zachowań. Wystarczy dodać nową akcję (np. rzut granatem dymnym) do pamięci agenta, aby planer sam stwierdził, kiedy jej efekt będzie optymalny w bieżącym stanie walki.
