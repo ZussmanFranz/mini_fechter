@@ -1,0 +1,29 @@
+\chapter{Implementacja, testowanie, weryfikacja i walidacja}
+\label{chap:impl_test}
+
+Niniejszy rozdział streszcza wyniki kodowania podsystemów oraz prezentuje metodologię i wyniki testów oprogramowania. Omówiono specyfikację środowiska testowego, pomiary wydajności i przeprowadzono weryfikację realizacji macierzy wymagań, a także walidację docelową produktu.
+
+\section{Szczegóły implementacji modułu}
+
+TODO
+
+\section{Środowisko testowe i pomiary wydajności}
+Ponieważ planowanie przeszukujące graf stanów na dużym zbiorze rodzi ryzyko obciążenia wątku procesora \cite{millington_ai}, przeprowadzono testy wydajności. Pomiary wykonano na sprzętowym stanowisku testowym wyposażonym w system Windows 11, procesor wielordzeniowy (architektura x64, 3.2 GHz) oraz 16 GB pamięci RAM. Wykorzystano silnik kompilacji w edycji Godot 4.2. Pomiary czasu generacji ścieżki badano narzędziem \textit{Godot Engine Profiler}. Zestawienie w tabeli \ref{tab:wyniki_fps} odnosi się do uśrednionego czasu poszukiwań przy 20 powtórzeniach każdego ze scenariuszy testowych.
+
+\begin{table}[h]
+    \centering
+    \caption{Pomiary wydajnościowe algorytmu podczas wyznaczania łańcuchów logiki TODO}
+    \label{tab:wyniki_fps}
+    \begin{tabular}{|c|c|c|c|c|}
+        \hline
+        \textbf{Zmienna badawcza} & \textbf{Pula wariantów} & \textbf{Liczba celów} & \textbf{Średni czas [ms]} & \textbf{Metryka płynności} \\ \hline
+        1 agent & - & - & - & - \\ \hline
+        5 agentów & - & - & - & - \\ \hline
+        25 agentów & - & - & - & - \\ \hline
+    \end{tabular}
+\end{table}
+
+\section{Weryfikacja osiągnięcia założeń projektowych}
+Integralność powstałego oprogramowania zbadano w zestawieniu z macierzą specyfikacji wypracowaną w rozdziale 4.
+
+TODO
