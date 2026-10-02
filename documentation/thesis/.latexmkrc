@@ -3,6 +3,9 @@
 # Uruchomienie:   latexmk PracaMagisterka.tex
 # Czyszczenie:    latexmk -C
 #
+# UWAGA: polecenie należy wywoływać z katalogu documentation/thesis - latexmk
+# wczytuje ten plik konfiguracyjny z bieżącego katalogu roboczego.
+#
 # latexmk sam wykonuje pełny cykl lualatex -> biber -> lualatex x2, dzięki czemu
 # odwołania \cite drukują się jako numery [1], [2], a nie jako nazwy kluczy.
 

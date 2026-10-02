@@ -7,10 +7,19 @@
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tabularx}
+% Kolumna Y: elastyczna (jak X), ale z wyśrodkowaną zawartością
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
 \usepackage{pdfpages} % Do dodania strony tytułowej z MojaPG
 
 % Naprawa formatowania daty dostępu w bibliografii (biblatex)
 \DeclareFieldFormat{urldate}{\mkbibparens{dostęp: #1}}
+
+% Łagodniejsze reguły rozmieszczania dużych tabel i rysunków - bez tego obszerne
+% tabele trafiają na osobne strony, zostawiając w tekście duże puste obszary.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.75}
 
 % Naprawa podpisów rysunków i tabel (usunięcie dwukropka na rzecz kropki, dodanie skrótów)
 \usepackage{caption}
@@ -29,6 +38,12 @@
   pdftitle={\PDFtitle},
   pdfauthor={\PDFauthors},
 }
+
+% Oznaczenie autorstwa poszczególnych podrozdziałów (wymóg dla prac zespołowych).
+% Umieszczane jako osobny akapit bezpośrednio pod nagłówkiem podrozdziału.
+\newcommand{\autor}[1]{\textbf{Autor: #1}\par\vspace{0.4\baselineskip}}
+\newcommand\autorYP{Yauheni Pyryeu}
+\newcommand\autorMK{Matsvei Kasparovich}
 
 % Zmiana czcionki dla symulacji maszynopisu (verbatim)
 \makeatletter

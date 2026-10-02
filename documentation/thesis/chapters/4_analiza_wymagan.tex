@@ -1,58 +1,121 @@
 \chapter{Analiza i specyfikacja wymagań}
 \label{chap:requirements}
 
-Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania problemu badawczego i docelowego użytkownika. W poniższym rozdziale określono wymagania funkcjonalne i niefunkcjonalne systemu oprogramowania, przygotowano macierz kryteriów akceptacji oraz przedstawiono harmonogram procesu wytwórczego.
+Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania problemu badawczego i docelowego użytkownika. W poniższym rozdziale określono otoczenie systemu, wymagania funkcjonalne, wymagania na dane oraz wymagania niefunkcjonalne, przeanalizowano sytuacje wyjątkowe wpływające na stabilność pętli decyzyjnej, przygotowano macierz kryteriów akceptacji, a także przedstawiono harmonogram procesu wytwórczego. Materiał przedstawiony w rozdziale stanowi skróconą redakcję specyfikacji wymagań systemowych opracowanej przez zespół w toku prac projektowych; pełne wersje dokumentu wraz z historią zmian zarchiwizowano w repozytorium projektu.
 
-\section{Cel systemu i docelowy użytkownik}
+\section{Cel systemu, interesariusze i docelowy użytkownik}
+\label{sec:interesariusze}
+\autor{\autorMK}
 Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania. Dostarczony moduł kodowy pozwala na ewentualne przeniesienie klas planera do nowo powstających komercyjnych produkcji w ekosystemie Godot.
 
-\section{Specyfikacja wymagań oprogramowania}
-Na podstawie założeń analitycznych zdefiniowano pakiet wymagań, w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
+Zidentyfikowano trzy osobowe i grupowe źródła wymagań. Opiekun projektu nadzoruje pracę od strony merytorycznej oraz formułuje wymagania formalne dotyczące kompletności dokumentacji. Twórcy gier niezależnych stanowią grupę docelową produktu i zostali w analizie odwzorowani przez personę użytkownika: programistę korzystającego z silnika Godot, który potrzebuje praktycznego porównania architektur sterowania zachowaniem oraz gotowego przykładu implementacji. Zespół projektowy formułuje natomiast wymagania techniczne dotyczące wykonalności, organizacji repozytorium i sposobu pracy. Źródła nieosobowe obejmują raporty projektowe, backlog produktu, backlog sprintu, tablicę Kanban oraz repozytorium kodu; dokumentacje narzędzi potraktowano wyłącznie jako referencje techniczne, a nie jako źródła wymagań.
+
+Z powyższych źródeł wyprowadzono role użytkowników systemu. Nie wydzielono roli administratora, ponieważ produkt nie posiada kont użytkowników, uprawnień produkcyjnych ani własnej infrastruktury serwerowej. Wyróżniono natomiast: niezależnego twórcę gry (użytkownika końcowego, który uruchamia demonstrację, obserwuje decyzje postaci i modyfikuje parametry świata), dewelopera projektu (członka zespołu rozbudowującego zbiór celów i akcji oraz utrzymującego repozytorium) oraz recenzenta akademickiego, oceniającego kompletność i spójność rezultatu.
+
+Cele systemu podzielono na biznesowe oraz funkcjonalne. Do celów biznesowych zaliczono wsparcie świadomego wyboru architektury sterowania zachowaniem dla konkretnej gry, ułatwienie samodzielnej implementacji algorytmu GOAP oraz utworzenie uporządkowanej podstawy projektowej do dalszej rozbudowy gry 2D. Cele funkcjonalne uszczegóławiają je do sześciu obszarów: udostępnienia porównania GOAP, BT i FSM, zapewnienia przykładowej implementacji planera, udostępnienia czytelnego projektu w silniku Godot, umożliwienia śledzenia zachowania postaci w trybie deweloperskim, umożliwienia modyfikacji parametrów postaci wraz z obserwacją skutków tych zmian oraz dostarczenia dokumentacji użytkowej i technicznej. Każde z opisanych niżej wymagań zostało wyprowadzone z co najmniej jednego z wymienionych celów.
+
+\section{Specyfikacja wymagań funkcjonalnych i wymagań na dane}
+\autor{\autorMK}
+Na podstawie założeń analitycznych zdefiniowano pakiet wymagań, w oparciu o który weryfikowano postępy wytwórcze. Zestawienie wymagań funkcjonalnych, opisujących obserwowalne zachowania systemu, zaprezentowano w tab. \ref{tab:wymagania_funkcjonalne}. Priorytety przypisano zgodnie ze skalą stosowaną w specyfikacji wymagań systemowych projektu, gdzie wymagania krytyczne warunkują przyjęcie produktu, a wymagania o priorytecie średnim mogą zostać zrealizowane w ograniczonym zakresie bez naruszenia celu pracy.
 
 \begin{table}[h]
     \centering
-    \caption{Specyfikacja wymagań funkcjonalnych (WF) i niefunkcjonalnych (WN)}
-    \label{tab:wymagania}
-    \begin{tabular}{|c|p{13cm}|}
+    \caption{Specyfikacja wymagań funkcjonalnych (WF)}
+    \label{tab:wymagania_funkcjonalne}
+    \begin{tabularx}{\textwidth}{|c|X|c|}
         \hline
-        \textbf{ID} & \textbf{Opis wymagania} \\ \hline
-        \multicolumn{2}{|c|}{\textit{Wymagania funkcjonalne}} \\ \hline
-        WF1 & Mechanika klasy \texttt{GOAPPlanner} musi pobierać informacje o środowisku agenta i automatycznie wyszukiwać łańcuch zadowalających akcji w grafie poszukiwań. \\ \hline
-        WF2 & Oprogramowanie musi umożliwiać konfigurację kosztu operacyjnego, warunków początkowych i efektów końcowych osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
-        WF3 & Aplikacja musi implementować okno interfejsu (tryb deweloperski UI) umożliwiające natychmiastową nadpisanie wartości parametrów życiowych agenta w locie. \\ \hline
-        WF4 & Aplikacja musi zwracać w panelu dewelopera komunikat tekstowy prezentujący poszczególne zadania będące w aktualnym planie wykonywanym przez agenta. \\ \hline
-        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą implementację modułu GOAP w środowisku Godot. \\ \hline
-        \multicolumn{2}{|c|}{\textit{Wymagania niefunkcjonalne}} \\ \hline
-        WN1 & System zostanie zaimplementowany z wykorzystaniem języka GDScript działającym w środowisku silnika Godot Engine (wersja z gałęzi 4.x). \\ \hline
-        WN2 & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
-    \end{tabular}
+        \textbf{ID} & \textbf{Opis wymagania} & \textbf{Priorytet} \\ \hline
+        WF1 & Mechanika klasy \texttt{GOAPPlanner} musi pobierać informacje o środowisku agenta i automatycznie wyszukiwać łańcuch zadowalających akcji w grafie poszukiwań. & krytyczny \\ \hline
+        WF2 & Oprogramowanie musi umożliwiać konfigurację kosztu operacyjnego, warunków początkowych i efektów końcowych osobno dla każdej zdefiniowanej klasy akcji. & wysoki \\ \hline
+        WF3 & Aplikacja musi implementować okno interfejsu (tryb deweloperski UI) umożliwiające natychmiastowe nadpisanie wartości parametrów życiowych agenta w locie, co przerywa jego bieg i wymusza procedurę przeplanowania. & wysoki \\ \hline
+        WF4 & Aplikacja musi zwracać w panelu dewelopera komunikat tekstowy prezentujący poszczególne zadania będące w aktualnym planie wykonywanym przez agenta. & średni \\ \hline
+        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą implementację modułu GOAP w środowisku Godot. & krytyczny \\ \hline
+        WF6 & System musi zawierać demonstracyjny scenariusz gry 2D obejmujący postać, elementy mapy oraz obiekty niezbędne do zaobserwowania zachowań wynikających ze zdefiniowanych celów i akcji planera. & wysoki \\ \hline
+    \end{tabularx}
+\end{table}
+
+Ponieważ produkt nie korzysta z relacyjnej bazy danych ani z usługi serwerowej, dane występują w nim przede wszystkim jako struktury pamięciowe modułu planującego oraz jako zasoby projektu Godot. Wymagania na dane, wyodrębnione ze względu na ich kluczową rolę w procesie planowania, zestawiono w tab. \ref{tab:wymagania_dane}.
+
+\begin{table}[h]
+    \centering
+    \caption{Wymagania na dane (WD)}
+    \label{tab:wymagania_dane}
+    \begin{tabularx}{\textwidth}{|c|X|c|}
+        \hline
+        \textbf{ID} & \textbf{Opis wymagania} & \textbf{Priorytet} \\ \hline
+        WD1 & Struktura \texttt{WorldState} musi przechowywać bazę wiedzy środowiskowej w postaci tablic asocjacyjnych, pozwalając na śledzenie bieżącego stanu zjawisk w grze 2D. & krytyczny \\ \hline
+        WD2 & System musi przechowywać oddzielone moduły opisujące warunki początkowe, pożądane stany końcowe (cele o ustalonym priorytecie) oraz efekty modyfikujące stan świata po wykonaniu akcji. & krytyczny \\ \hline
+    \end{tabularx}
+\end{table}
+
+\section{Wymagania niefunkcjonalne}
+\autor{\autorMK}
+Wymagania niefunkcjonalne doprecyzowują oczekiwany poziom wiarygodności, wydajności, elastyczności i użyteczności produktu, a także narzucone technologie oraz sposób dystrybucji rezultatu. Mają one w opisywanym projekcie szczególne znaczenie, ponieważ główną wartością systemu jest możliwość analizy działania algorytmu, a nie samo uruchomienie gry 2D. Komplet wymagań przedstawiono w tab. \ref{tab:wymagania_niefunkcjonalne}.
+
+\begin{table}[h]
+    \centering
+    \caption{Specyfikacja wymagań niefunkcjonalnych (WN)}
+    \label{tab:wymagania_niefunkcjonalne}
+    \begin{tabularx}{\textwidth}{|c|p{2.1cm}|X|c|}
+        \hline
+        \textbf{ID} & \textbf{Kategoria} & \textbf{Opis wymagania} & \textbf{Prioryt.} \\ \hline
+        WN1 & technologia & Całość logiki modułu, scen oraz elementów fizyki 2D musi zostać zaimplementowana w języku GDScript i być w pełni kompatybilna z silnikiem Godot Engine z gałęzi 4.x. & krytyczny \\ \hline
+        WN2 & wydajność & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS. & wysoki \\ \hline
+        WN3 & wiarygodność & Plan musi być generowany wyłącznie na podstawie aktualnych danych o stanie świata, parametrach postaci oraz warunkach i efektach akcji; nie może zawierać akcji o niespełnionych warunkach początkowych. & krytyczny \\ \hline
+        WN4 & wiarygodność & Brak możliwej do wyznaczenia ścieżki planowania musi skutkować przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & krytyczny \\ \hline
+        WN5 & elastyczność & Projekt musi umożliwiać dodawanie nowych celów i akcji bez przebudowy całego systemu decyzyjnego, z zachowaniem powiązania z modelem stanu świata i trybem deweloperskim. & wysoki \\ \hline
+        WN6 & użyteczność & Struktura plików, scen i zasobów musi pozwalać na szybkie odnalezienie głównych scen, skryptów planera, danych parametrów oraz dokumentacji. & wysoki \\ \hline
+        WN7 & sprzęt & Środowisko uruchomieniowe demonstracji zakłada stanowisko z procesorem wielordzeniowym (architektura x64) oraz pamięcią operacyjną 16 GB RAM, zgodne z referencyjnym stanowiskiem testowym. & średni \\ \hline
+        WN8 & dystrybucja & Repozytorium z kodem, dokumentacją i projektem gry musi zostać udostępnione publicznie na licencji otwartoźródłowej, umożliwiającej adaptację kodu w projektach zewnętrznych. & krytyczny \\ \hline
+    \end{tabularx}
+\end{table}
+
+\section{Sytuacje wyjątkowe i scenariusze brzegowe}
+\autor{\autorYP}
+Odrębnej analizie poddano zdarzenia, które nie należą do typowego przebiegu demonstracji, lecz mogą naruszyć stabilność pętli decyzyjnej agenta. Rozróżniono przy tym sytuacje nadzwyczajne, występujące podczas nietypowego, ale poprawnego korzystania z trybu deweloperskiego, sytuacje krytyczne, mogące doprowadzić do załamania procedury planowania, oraz sytuacje awaryjne, wynikające z przeciążenia zasobów sprzętowych. Zestawienie przedstawiono w tab. \ref{tab:sytuacje_wyjatkowe}; dla każdej sytuacji wskazano wymaganie, które stanowi jej zabezpieczenie.
+
+\begin{table}[h]
+    \centering
+    \caption{Sytuacje wyjątkowe (SW) wraz z mechanizmami zabezpieczającymi}
+    \label{tab:sytuacje_wyjatkowe}
+    \begin{tabularx}{\textwidth}{|c|p{2.1cm}|X|c|}
+        \hline
+        \textbf{ID} & \textbf{Rodzaj} & \textbf{Opis sytuacji} & \textbf{Zabezp.} \\ \hline
+        SW1 & nadzwyczajna & Użytkownik modyfikuje statystyki agenta lub parametry środowiska w trakcie wykonywania wcześniej wyznaczonej ścieżki akcji. & WF3, WN3 \\ \hline
+        SW2 & krytyczna & Planer nie jest w stanie zbudować poprawnego łańcucha akcji, ponieważ warunki początkowe wszystkich dostępnych operacji uniemożliwiają osiągnięcie zadanego celu w bieżącym stanie świata. & WN4 \\ \hline
+        SW3 & awaryjna & Rozrost grafu stanów lub zwiększenie liczby agentów ponad wartość testową powoduje spadek płynności aplikacji poniżej granicy 60 FPS. & WN2, WN7 \\ \hline
+    \end{tabularx}
 \end{table}
 
 \section{Kryteria akceptacji systemu}
-Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z rygorystycznymi kryteriami akceptacji opisanymi w tab. \ref{tab:kryteria_akceptacji}. 
+\autor{\autorYP}
+Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z weryfikowalnymi kryteriami akceptacji opisanymi w tab. \ref{tab:kryteria_akceptacji}. Zgodnie z przyjętą konwencją nie formułowano kryteriów dla tych wymagań krytycznych, których spełnienie jest oczywistym warunkiem istnienia produktu; macierz obejmuje natomiast te własności, które podlegają jawnej procedurze sprawdzenia przed przyjęciem systemu.
 
 \begin{table}[h]
     \centering
     \caption{Kryteria akceptacji (KA) z odniesieniami do wymagań systemowych}
     \label{tab:kryteria_akceptacji}
-    \begin{tabular}{|c|p{10cm}|c|}
+    \begin{tabularx}{\textwidth}{|c|X|c|}
         \hline
         \textbf{ID} & \textbf{Kryterium akceptacji} & \textbf{Powiązane} \\ \hline
-        KA1 & Agent poprawnie generuje plan dla celu możliwego do osiągnięcia w zadanej przestrzeni symulacyjnej. & WF1, WF2 \\ \hline
-        KA2 & Brak możliwej do wyznaczenia ścieżki planowania skutkuje przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & WF1, WF3 \\ \hline
-        KA3 & Ręczna zmiana modyfikatora statystyk w oknie trybu deweloperskiego natychmiast przerywa bieg agenta i wymusza procedurę re-planowania. & WF3, WF4 \\ \hline
-        KA4 & Symulacja dla 5 agentów zachowuje płynność logiki silnika na poziomie 60 FPS. & WN2 \\ \hline
-        KA5 & Repozytorium GitHub posiada wbudowaną dokumentację w języku Markdown, w pełni obejmującą cały zaimplementowany system. & WF5 \\ \hline
-    \end{tabular}
+        KA1 & Agent poprawnie generuje plan dla celu możliwego do osiągnięcia w zadanej przestrzeni symulacyjnej. & WF1, WF2, WN3 \\ \hline
+        KA2 & Brak możliwej do wyznaczenia ścieżki planowania skutkuje przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & WF1, WN4 \\ \hline
+        KA3 & Ręczna zmiana modyfikatora statystyk w oknie trybu deweloperskiego natychmiast przerywa bieg agenta i wymusza procedurę przeplanowania. & WF3, WF4 \\ \hline
+        KA4 & Symulacja dla pięciu agentów zachowuje płynność logiki silnika na poziomie minimum 60 FPS. & WN2 \\ \hline
+        KA5 & Repozytorium GitHub posiada wbudowaną dokumentację w języku Markdown, w pełni obejmującą cały zaimplementowany system. & WF5, WN8 \\ \hline
+    \end{tabularx}
 \end{table}
 
 \section{Zespół projektowy i harmonogram}
-Proces powstawania pracy realizowano przez dwuosobowy zespół wykorzystujący metodykę zwinną (framework Scrum). Ze względu na niewielki skład, zadania szacowane były jednostką Story Points (SP) z użyciem techniki \textit{Planning Poker}. Sprinty trwają około trzech tygodni. Prędkość przepływu dostosowano tak, aby około 20 procent czasu pracy zespołu przeznaczyć na spotkania synchronizacyjne i prowadzenie testów jakościowych.
+\autor{\autorYP}
+Prace realizowane są przez dwuosobowy zespół wykorzystujący zwinną metodykę Scrum. Ze względu na niewielki skład zespołu zadania szacowane są w jednostkach SP (ang. \textit{story points}) z użyciem techniki \textit{Planning Poker}. Sprinty trwają około trzech tygodni. Prędkość przepływu dostosowano tak, aby około 20 procent czasu pracy zespołu przeznaczyć na spotkania synchronizacyjne i prowadzenie testów jakościowych.
 
-Repozytorium kodu zarządzane było przez członków w trybie prywatnym na czas iteracji wytwórczych, ze statusem przygotowania do wdrożenia w formie publicznej z końcem trwania prac akademickich. Harmonogram iteracji przedstawiał się następująco:
+Podział ról w zespole odzwierciedla jego niewielki rozmiar. Kierownik projektu odpowiada dodatkowo za prace organizacyjne, rozwój koncepcji produktu oraz porządek w dokumentacji, natomiast prace projektowe nad architekturą oraz implementacja kodu dzielone są pomiędzy członków zespołu równomiernie. Jakość zapewniana jest dwustopniowo: po ukończeniu każdej funkcjonalności przeprowadzana jest wewnętrzna kontrola jakości w ramach przeglądu zadania na tablicy Kanban, a w trakcie każdego spotkania z opiekunem projektu -- kontrola zewnętrzna.
+
+Repozytorium kodu pozostaje prywatne na czas iteracji wytwórczych i zostanie udostępnione publicznie po zakończeniu prac akademickich. Harmonogram iteracji przedstawia się następująco:
 \begin{itemize}
     \item \textbf{Marzec -- Kwiecień 2026}: Zorganizowanie infrastruktury projektu (repozytorium GitHub, kanały komunikacji, tablica Kanban), sprecyzowanie problemu badawczego i zakresu produktu oraz opracowanie raportów projektowych wraz z pierwszą prezentacją zespołową.
     \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych oraz specyfikacji wymagań systemowych, a także stworzenie prezentacji przedstawiającej te trzy algorytmy.
     \item \textbf{Czerwiec -- Wrzesień 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
-    \item \textbf{Październik 2026 -- Styczeń 2027}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikowanie repozytoria i przygotowanie recenzowanej pracy pisemnej do obrony.
+    \item \textbf{Październik 2026 -- Styczeń 2027}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikacja repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
 \end{itemize}

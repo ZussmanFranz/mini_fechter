@@ -1,44 +1,42 @@
 \chapter{Badania, podsumowanie i wnioski}
 \label{chap:research_summary}
 
-Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje jakościowe różnice w architekturach sztucznej inteligencji, zawiera skondensowane potwierdzenie zrealizowanych celów, określa wkład badawczy poszczególnych inżynierów oraz nakreśla przyszłe perspektywy oprogramowania.
+Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje wyniki badań przeprowadzonych na wytworzonym demonstratorze, zawiera skondensowane potwierdzenie zrealizowanych celów, określa wkład badawczy poszczególnych inżynierów oraz nakreśla przyszłe perspektywy oprogramowania.
 
-\section{Wyniki analiz porównawczych wybranych algorytmów sterowania zachowaniem}
-Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowiska demonstracyjnego praktyczna ewaluacja logiki maszyny A* doprowadziły zespół realizujący do konfrontacji ograniczeń metod GOAP, BT oraz maszyn stanów FSM \cite{buckland_ai, colledanchise_bt, orkin_goap}. Tabela \ref{tab:porownanie_alg} stanowi podsumowanie porównania o charakterze jakościowym.
+\section{Wyniki badań eksperymentalnych nad zachowaniem planera}
+\autor{\autorMK}
+Jakościowe zestawienie porównawcze architektur GOAP, BT oraz FSM, opracowane na podstawie analizy literatury przedmiotu, przedstawiono w tab. \ref{tab:porownanie_alg} w rozdziale \ref{chap:field}. Niniejszy podrozdział poświęcono natomiast wynikom badań własnych, to jest praktycznej ewaluacji logiki planera przeprowadzonej w środowisku demonstracyjnym, oraz konfrontacji tych wyników z tezami sformułowanymi w literaturze. Podstawę stanowią pomiary opisane w podrozdziale \ref{sec:pomiary}.
 
-\begin{table}[h]
-    \centering
-    \caption{Zestawienie porównawcze wariantów zastosowanych architektur sztucznej inteligencji}
-    \label{tab:porownanie_alg}
-    \begin{tabular}{|p{3cm}|p{4cm}|p{4cm}|p{4cm}|}
-        \hline
-        \textbf{Cecha analityczna} & \textbf{FSM (Maszyny stanów)} & \textbf{BT (Drzewa zachowań)} & \textbf{GOAP} \\ \hline
-        \textit{Skalowalność i utrzymanie kodu} & Niska. Dodanie nowego zachowania generuje problem tzw. eksplozji kombinatorycznej węzłów na wykresie. & Średnia. Podejście wysoce modularne w edycji, aczkolwiek nadal wymaga ułożenia struktury drzewiastej odgórnie. & Bardzo wysoka. Zmiana parametrów „efektów” pojedynczej nowej akcji pozwala na błyskawiczne i bezpieczne wyliczenie ścieżki w tle. \\ \hline
-        \textit{Elastyczność podejmowania decyzji} & Konwencjonalna i ściśle liniowa. Oparta na przewidywalności. & Wyższa, zdolna do radzenia sobie z drobnymi przeszkodami w drodze do zaprogramowanego liścia. & Wysoce adaptacyjna w niespodziewanym środowisku poprzez heurystykę i układanie łańcucha operacyjnego na żywo. \\ \hline
-        \textit{Zapotrzebowanie sprzętowe procesora} & Bardzo niskie z uwagi na znikomą wielkość grafu stanów do sprawdzenia. & Niskie narzuty pamięciowe. & Znacznie wyższe z uwagi na iteracyjność analizy wielu węzłów A* podczas ustalania dystansu grafu. \\ \hline
-    \end{tabular}
-\end{table}
-
-Testy analityczne wykazują jednoznacznie, że tam, gdzie kluczowa jest precyzja zachowań (np. w prostej grze zręcznościowej), optymalnym wyjściem pozostaje wdrożenie maszyn stanów. Jednakże w środowiskach złożonych produkcyjnie (gry symulacyjne lub z gatunku przetrwania), GOAP stanowi o wiele potężniejsze i relatywnie bezpieczniejsze narzędzie dla programisty. Uwalnia on czas poświęcony na łączenie elementów. Oprogramowanie natychmiast odrzuci w cyklu niepoprawne włączenie elementu do bazy (nie dopuszczając do jego aktywacji).
+TODO: omówienie wyników pomiarów oraz ich zestawienie z jakościowymi przewidywaniami z tab. \ref{tab:porownanie_alg}.
 
 \section{Podsumowanie realizacji wkładu inżynierskiego}
-Proces badawczo-rozwojowy został zrealizowany zgodnie ze zdefiniowanym założeniami we wstępie pracy. Efektem inżynieryjnym jest dostarczony prototyp deweloperski umożliwiający twórcom testowanie wariacji logiki dla narzędzia Godot Engine. Dodana interaktywna dokumentacja instruktażowa tworzy pożądaną lukę w otwartych repozytoriach naukowych udostępnianych dla tego środowiska.
+\autor{\autorYP}
+Proces badawczo-rozwojowy został zrealizowany zgodnie z założeniami zdefiniowanymi we wstępie pracy. Efektem inżynieryjnym jest dostarczony prototyp deweloperski umożliwiający twórcom testowanie wariacji logiki dla narzędzia Godot Engine. Dołączona interaktywna dokumentacja instruktażowa wypełnia lukę zidentyfikowaną w podrozdziale \ref{sec:istniejace_goap}.
 
-Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli \ref{tab:wklad_deweloperow} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
+Praca powstała poprzez wspólną realizację i podział obowiązków. W tab. \ref{tab:wklad_deweloperow} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
 
 \begin{table}[h]
     \centering
     \caption{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
     \label{tab:wklad_deweloperow}
-    \begin{tabular}{|p{3.5cm}|p{8.5cm}|c|}
+    \begin{tabularx}{\textwidth}{|p{3.2cm}|X|c|}
         \hline
         \textbf{Osoba wykonująca} & \textbf{Obszary wyizolowanego zaangażowania systemowego} & \textbf{Udział} \\ \hline
         \textit{Yauheni Pyryeu (kierownik projektu)} & TODO & -\% \\ \hline
         \textit{Matsvei Kasparovich} & TODO & -\% \\ \hline
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
-W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej, autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI. Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy.
+W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej, autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI (ang. \textit{generative artificial intelligence}). Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy.
 
 \section{Kierunki dalszego ewolucyjnego rozwoju oprogramowania}
-Prototyp w aktualnej budowie nie wyczerpuje możliwości badawczych opisywanego pola nauki. Dalszy rozwój systemu z powodzeniem mógłby objąć jednoczesną obsługę na ekranie wielu zintegrowanych agentów, uwzględniając mechanizmy kooperacji lub świadomego konfliktu priorytetów pomiędzy niezależnymi jednostkami (np. walka o zasób świata przed zebraniem przez drugiego agenta). Kolejnym interesującym i zaawansowanym kierunkiem rozbudowy silnika testowego byłaby natywna integracja procedur planera GOAP z obiektowymi siatkami nawigacyjnymi generowanymi w przestrzeni wirtualnej 3D przez silnik fizyki zwanej NavMesh.
+\autor{\autorMK}
+Prototyp w aktualnej budowie nie wyczerpuje możliwości badawczych opisywanego pola nauki. Kierunki dalszego rozwoju wynikają bezpośrednio z ograniczeń rozpoznanych we wcześniejszych rozdziałach pracy.
+
+Pierwszy kierunek dotyczy wydajności. Język GDScript jest interpretowany, a przeszukiwanie przestrzeni stanów należy do zadań najbardziej kosztownych obliczeniowo, co odnotowano przy wyborze platformy w podrozdziale \ref{sec:porownanie_silnikow}. Naturalnym krokiem jest zatem przeniesienie rdzenia planera do języka C++ w postaci rozszerzenia GDExtension, z zachowaniem interfejsu dostępnego z poziomu GDScript, a także rozłożenie procedury planowania na wiele klatek, zgodnie z praktyką opisaną w literaturze \cite{orkin_agent_arch}.
+
+Drugi kierunek obejmuje koordynację planów wielu agentów, uwzględniającą mechanizmy kooperacji lub świadomego konfliktu priorytetów pomiędzy niezależnymi jednostkami, na przykład rywalizację o zasób świata, zanim zbierze go inny agent. Wymagałoby to rozszerzenia modelu stanu świata o rezerwacje zasobów oraz o informację o zamiarach pozostałych agentów. Z tym kierunkiem wiąże się także natywna integracja procedur planera z siatkami nawigacyjnymi NavMesh w trójwymiarowej przestrzeni wirtualnej.
+
+Trzeci kierunek to rozbudowa warstwy narzędziowej. Przewaga dodatków realizujących drzewa zachowań, wskazana w podrozdziale \ref{sec:istniejace_goap}, wynika w dużej mierze z wbudowanych edytorów i debugerów. Przeniesienie trybu deweloperskiego do edytora silnika, wraz z wizualizacją przeszukiwanego grafu stanów, zbliżyłoby moduł GOAP do tego standardu, a udostępnienie go w postaci dodatku w oficjalnej bibliotece zasobów silnika Godot ułatwiłoby jego adaptację w projektach zewnętrznych.
+
+Czwarty kierunek ma charakter badawczy i dotyczy architektur pokrewnych, omówionych w podrozdziale \ref{sec:porownanie}: porównania GOAP z planerami hierarchicznymi \cite{millington_ai} oraz połączenia planowania z wyborem celu opartym na funkcjach użyteczności \cite{mark_behavioral_math}. Hybryda tego rodzaju pozwoliłaby zachować zdolność planera do wyznaczania kolejności działań, przy jednoczesnym płynnym ważeniu priorytetów celów w zależności od stanu agenta.
