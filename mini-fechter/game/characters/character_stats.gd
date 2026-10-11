@@ -1,0 +1,21 @@
+class_name CharacterStats
+extends Resource
+## Base stats of a character, edited in the inspector or generated procedurally.
+##
+## These are BASE values. Temporary effects (wounds, morale, traits) are never here.
+## Components compute effective values on top of them.
+## Shared .tres files are read-only at runtime: call duplicate() if a character
+## needs its own mutable copy.
+
+
+@export_group("Movement")
+## Top movement speed.
+@export_range(0.0, 1000.0, 1.0, "suffix:px/s") var move_speed: float = 140.0
+## How fast the character reaches move_speed. 900 px/s² reaches 140 px/s in ~0.15 s.
+@export_range(0.0, 10000.0, 1.0, "suffix:px/s²") var acceleration: float = 900.0
+## How fast the character stops when there is no input. Higher than acceleration
+## so stopping feels responsive.
+@export_range(0.0, 10000.0, 1.0, "suffix:px/s²") var friction: float = 1200.0
+## Maximum turning speed of the facing direction. Stored in radians per second,
+## shown in degrees in the inspector. TAU = 360°/s, a half turn takes 0.5 s.
+@export_range(0.0, 1440.0, 1.0, "radians_as_degrees", "suffix:°/s") var turn_speed: float = TAU
