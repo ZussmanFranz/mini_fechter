@@ -84,9 +84,9 @@ var _state: State = State.ALIVE        # 10. private variables
 
 func _init() -> void:                  # 12. built-in virtual methods
 	pass                               #      (_init, 
-                                       #       _enter_tree,
-                                       #       _ready, _process,
-                                       #       _physics_process, ...)
+									   #       _enter_tree,
+									   #       _ready, _process,
+									   #       _physics_process, ...)
 
 func _ready() -> void:
 	current_health = max_health
