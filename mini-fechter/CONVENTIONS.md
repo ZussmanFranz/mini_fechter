@@ -109,6 +109,7 @@ func _die() -> void:                   # 14. private methods
 - Use `and`, `or`, `not` instead of `&&`, `||`, `!`.
 - Trailing commas in multi-line arrays and dictionaries.
 - Prefer `:=` when the type is obvious from the right side; write the type explicitly otherwise.
+- Group related members with section headers: `# === Section name ===`.
 
 ```gdscript
 var speed := 120.0                       # obvious
