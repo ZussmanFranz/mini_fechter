@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cxrbvfice4uab"]
+
+[ext_resource type="PackedScene" uid="uid://b6wy08awf1a7d" path="res://game/characters/character.tscn" id="1_n0i6n"]
+[ext_resource type="Script" uid="uid://5fxiskl2mfmv" path="res://game/characters/controllers/ai_controller.gd" id="2_b035k"]
+
+[node name="Character" unique_id=1529981121 instance=ExtResource("1_n0i6n")]
+
+[node name="AIController" type="Node" parent="." index="2" unique_id=139838289]
+script = ExtResource("2_b035k")
+metadata/_custom_type_script = "uid://5fxiskl2mfmv"

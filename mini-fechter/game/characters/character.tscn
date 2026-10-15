@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://b6wy08awf1a7d"]
 
 [ext_resource type="Script" uid="uid://778mdjpn5iih" path="res://game/characters/character.gd" id="1_bwt3b"]
-[ext_resource type="Script" uid="uid://djmr1w5r18fr3" path="res://game/characters/controllers/character_controller.gd" id="2_85w1m"]
 [ext_resource type="Resource" uid="uid://boytx6a2y3i43" path="res://data/characters/default_stats.tres" id="2_ygg2l"]
+[ext_resource type="Script" uid="uid://dqgf8oklmoipv" path="res://visuals/characters/placeholder_character_visual.gd" id="4_pt0ta"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_135rp"]
 radius = 16.0
@@ -13,12 +13,13 @@ collision_mask = 3
 motion_mode = 1
 script = ExtResource("1_bwt3b")
 stats = ExtResource("2_ygg2l")
-initial_controller = NodePath("CharacterController")
+initial_controller = NodePath("")
 metadata/_custom_type_script = "uid://778mdjpn5iih"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1181484725]
 shape = SubResource("CircleShape2D_135rp")
 
-[node name="CharacterController" type="Node" parent="." unique_id=2094214696]
-script = ExtResource("2_85w1m")
-metadata/_custom_type_script = "uid://djmr1w5r18fr3"
+[node name="PlaceholderCharacterVisual" type="Node2D" parent="." unique_id=949124773 node_paths=PackedStringArray("character")]
+script = ExtResource("4_pt0ta")
+character = NodePath("..")
+metadata/_custom_type_script = "uid://dqgf8oklmoipv"
