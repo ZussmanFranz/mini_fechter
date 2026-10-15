@@ -23,6 +23,9 @@ signal controller_changed(new_controller: CharacterController)
 ## Read once in _ready(); at runtime use set_controller() instead.
 @export var initial_controller: CharacterController
 
+@export_group("Components")
+@export var locomotion: LocomotionComponent
+
 ## Normalized direction the character is looking at.
 ## Written only by the locomotion component, read by everyone else.
 var facing: Vector2 = Vector2.RIGHT
@@ -31,10 +34,17 @@ var _controller: CharacterController = null
 
 
 func _ready() -> void:
-	# Top-down motion mode
+	# Top-down: no gravity, no floor. The default (grounded) mode is for platformers.
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	if stats == null:
 		push_error("Character '%s' has no CharacterStats assigned." % name)
+
+	# Components first: controllers may use them in their own setup.
+	if locomotion == null:
+		push_error("Character '%s' has no LocomotionComponent assigned." % name)
+	else:
+		locomotion.setup(self)
+
 	# A controller set from code before _ready() wins over the editor one.
 	if _controller == null and initial_controller != null:
 		_attach_controller(initial_controller)
@@ -43,13 +53,15 @@ func _ready() -> void:
 				+ "or call set_controller() before adding it to the tree.") % name)
 	else:
 		_controller.setup(self)
+
 	GameState.register_character(self, team_id)
 
 
 func _physics_process(delta: float) -> void:
 	if _controller != null and _controller.enabled:
 		_controller.tick(delta)
-	# TODO: locomotion.tick(delta) goes here, after the controller.
+	if locomotion != null:
+		locomotion.tick(delta)
 
 
 # === Controller ===
