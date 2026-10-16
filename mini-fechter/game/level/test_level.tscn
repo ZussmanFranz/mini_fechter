@@ -1,5 +1,7 @@
 [gd_scene format=4 uid="uid://2esdlhymje1c"]
 
+[ext_resource type="PackedScene" path="res://game/characters/test_bot.tscn" id="1_bot"]
+
 [sub_resource type="Gradient" id="Gradient_cadlx"]
 interpolation_mode = 1
 offsets = PackedFloat32Array(0, 0.5)
@@ -20,10 +22,11 @@ tile_size = Vector2i(32, 32)
 sources/0 = SubResource("TileSetAtlasSource_ddnxj")
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_4x1wj"]
-vertices = PackedVector2Array(1122, 114, 1122, 30, 1142, 10, 1142, 630, 858, 506, 10, 630, 678, 506, 10, 10, 942, 30, 491.78125, 312.71875, 491.78125, 135.28125, 678, 214, 235.63281, 312.71875, 235.63281, 135.28125, 858, 214, 942, 114)
+vertices = PackedVector2Array(1129.0703, 121.07031, 1129.0703, 22.929688, 1134.9297, 17.070313, 1134.9297, 622.9297, 865.0703, 513.0703, 17.070313, 622.9297, 670.9297, 513.0703, 17.070313, 17.070313, 934.9297, 22.929688, 498.85156, 319.78906, 498.85156, 128.21094, 670.9297, 206.92969, 228.5625, 319.78906, 228.5625, 128.21094, 865.0703, 206.92969, 934.9297, 121.07031)
 polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Array(4, 3, 5, 6), PackedInt32Array(7, 2, 1, 8), PackedInt32Array(9, 10, 11, 6), PackedInt32Array(9, 6, 5, 12), PackedInt32Array(12, 5, 7, 13), PackedInt32Array(13, 7, 8, 10), PackedInt32Array(14, 11, 10, 8, 15), PackedInt32Array(0, 3, 4, 14, 15)])
 outlines = Array[PackedVector2Array]([PackedVector2Array(0, 0, 1152, 0, 1152, 640, 0, 640)])
 parsed_geometry_type = 1
+agent_radius = 17.07
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_6m40u"]
 size = Vector2(192, 128)
@@ -54,6 +57,9 @@ shape = SubResource("RectangleShape2D_6m40u")
 color = Color(0.55, 0.35, 0.25, 1)
 polygon = PackedVector2Array(-96, -64, 96, -64, 96, 64, -96, 64)
 
+[node name="AvoidanceObstacle" type="NavigationObstacle2D" parent="NavigationRegion/BuildingA" unique_id=366175401]
+vertices = PackedVector2Array(-96, -64, 96, -64, 96, 64, -96, 64)
+
 [node name="BuildingB" type="StaticBody2D" parent="NavigationRegion" unique_id=1774258476]
 position = Vector2(768, 416)
 
@@ -67,6 +73,10 @@ scale = Vector2(1, 1.7)
 color = Color(0.55, 0.35, 0.25, 1)
 polygon = PackedVector2Array(-80, -80, 80, -80, 80, 80, -80, 80)
 
+[node name="AvoidanceObstacle" type="NavigationObstacle2D" parent="NavigationRegion/BuildingB" unique_id=1621269506]
+position = Vector2(0, -56)
+vertices = PackedVector2Array(-80, -136, 80, -136, 80, 136, -80, 136)
+
 [node name="BuildingC" type="StaticBody2D" parent="NavigationRegion" unique_id=378248423]
 position = Vector2(768, 416)
 
@@ -79,3 +89,13 @@ position = Vector2(263.99997, -344)
 scale = Vector2(1, 0.39999998)
 color = Color(0.55, 0.35, 0.25, 1)
 polygon = PackedVector2Array(-80, -80, 80, -80, 80, 80, -80, 80)
+
+[node name="AvoidanceObstacle" type="NavigationObstacle2D" parent="NavigationRegion/BuildingC" unique_id=1477613355]
+position = Vector2(264, -344)
+vertices = PackedVector2Array(-80, -32, 80, -32, 80, 32, -80, 32)
+
+[node name="TestBot" parent="." unique_id=1233478357 instance=ExtResource("1_bot")]
+position = Vector2(96, 96)
+
+[node name="TestBot2" parent="." unique_id=1580480809 instance=ExtResource("1_bot")]
+position = Vector2(96, 192)
