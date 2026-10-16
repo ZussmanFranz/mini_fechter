@@ -1,0 +1,17 @@
+[gd_scene format=4]
+
+[ext_resource type="Script" path="res://game/level/building.gd" id="1_building"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_building"]
+resource_local_to_scene = true
+
+[node name="Building" type="StaticBody2D"]
+script = ExtResource("1_building")
+
+[node name="CollisionShape" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_building")
+
+[node name="Visual" type="Polygon2D" parent="."]
+color = Color(0.55, 0.35, 0.25, 1)
+
+[node name="AvoidanceObstacle" type="NavigationObstacle2D" parent="."]
