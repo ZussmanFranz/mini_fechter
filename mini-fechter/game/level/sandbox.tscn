@@ -1,0 +1,36 @@
+[gd_scene format=3 uid="uid://bvj4d1bwal8oq"]
+
+[ext_resource type="PackedScene" uid="uid://dlo630xq1b36q" path="res://game/characters/captain.tscn" id="1_7tq4a"]
+[ext_resource type="PackedScene" uid="uid://cxrbvfice4uab" path="res://game/characters/fighter.tscn" id="2_exp71"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_135rp"]
+size = Vector2(465, 20)
+
+[node name="Sandbox" type="Node2D" unique_id=2101390223]
+
+[node name="Captain" parent="." unique_id=1529981121 instance=ExtResource("1_7tq4a")]
+
+[node name="Camera2D" type="Camera2D" parent="Captain" unique_id=1635828461]
+
+[node name="Fighter" parent="." unique_id=964878089 instance=ExtResource("2_exp71")]
+position = Vector2(114, 0)
+team_id = 1
+
+[node name="Fighter2" parent="." unique_id=1054730495 instance=ExtResource("2_exp71")]
+position = Vector2(81, 91)
+team_id = 1
+
+[node name="wall" type="StaticBody2D" parent="." unique_id=1209964706]
+position = Vector2(74, -75)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="wall" unique_id=1517686582]
+position = Vector2(-0.5, 0)
+shape = SubResource("RectangleShape2D_135rp")
+
+[node name="wall2" type="StaticBody2D" parent="." unique_id=251498078]
+position = Vector2(230, 114.999985)
+rotation = -0.48800734
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="wall2" unique_id=1200782902]
+position = Vector2(-0.5, 0)
+shape = SubResource("RectangleShape2D_135rp")
