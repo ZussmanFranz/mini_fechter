@@ -1,0 +1,100 @@
+class_name Character
+extends CharacterBody2D
+## Gameplay root of a fighter: physics body, identity and shared state.
+##
+## Knows nothing about input or visuals. A CharacterController decides what to do,
+## components do it, visuals read the resulting state.
+##
+## Character drives its children explicitly every physics frame
+## (controller first, then components), so the order "think -> act" is always
+## the same and does not depend on node order in the scene tree.
+##
+## Two ways to give a character a controller:
+## - In the editor: add a controller node as a child and drag it into
+##   initial_controller.
+## - From code (spawners, generators): call set_controller() BEFORE adding the
+##   character to the scene tree.
+
+signal controller_changed(new_controller: CharacterController)
+
+@export var stats: CharacterStats
+@export var team_id: int = 0
+## Controller placed in the editor. Must be a child of this character.
+## Read once in _ready(); at runtime use set_controller() instead.
+@export var initial_controller: CharacterController
+
+@export_group("Components")
+@export var locomotion: LocomotionComponent
+
+## Normalized direction the character is looking at.
+## Written only by the locomotion component, read by everyone else.
+var facing: Vector2 = Vector2.RIGHT
+
+var _controller: CharacterController = null
+
+
+func _ready() -> void:
+	# Top-down: no gravity, no floor. The default (grounded) mode is for platformers.
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	if stats == null:
+		push_error("Character '%s' has no CharacterStats assigned." % name)
+
+	# Components first: controllers may use them in their own setup.
+	if locomotion == null:
+		push_error("Character '%s' has no LocomotionComponent assigned." % name)
+	else:
+		locomotion.setup(self)
+
+	# A controller set from code before _ready() wins over the editor one.
+	if _controller == null and initial_controller != null:
+		_attach_controller(initial_controller)
+	if _controller == null:
+		push_warning(("Character '%s' has no controller: assign initial_controller "
+				+ "or call set_controller() before adding it to the tree.") % name)
+	else:
+		_controller.setup(self)
+
+	GameState.register_character(self, team_id)
+
+
+func _physics_process(delta: float) -> void:
+	if _controller != null and _controller.enabled:
+		_controller.tick(delta)
+	if locomotion != null:
+		locomotion.tick(delta)
+
+
+# === Controller ===
+
+func get_controller() -> CharacterController:
+	return _controller
+
+
+## Replaces the current controller, e.g. to hand the captain over to the AI
+## or to possess another fighter. The old controller is freed.
+## Safe to call before the character enters the tree (spawners do this).
+func set_controller(new_controller: CharacterController) -> void:
+	if new_controller == _controller:
+		return
+	if _controller != null:
+		if is_node_ready():
+			_controller.teardown()
+		_controller.queue_free()
+	_controller = null
+	if new_controller != null:
+		_attach_controller(new_controller)
+		# Before _ready() the character is not set up yet; _ready() calls setup().
+		if is_node_ready():
+			_controller.setup(self)
+	controller_changed.emit(_controller)
+
+
+# === Private ===
+
+func _attach_controller(controller: CharacterController) -> void:
+	var parent := controller.get_parent()
+	if parent == null:
+		add_child(controller)
+	elif parent != self:
+		controller.reparent(self)
+	_controller = controller
