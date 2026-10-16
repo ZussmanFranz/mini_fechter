@@ -5,9 +5,9 @@ extends CharacterBody2D
 ## Knows nothing about input or visuals. A CharacterController decides what to do,
 ## components do it, visuals read the resulting state.
 ##
-## Character drives its children explicitly every physics frame
-## (controller first, then components), so the order "think -> act" is always
-## the same and does not depend on node order in the scene tree.
+## Character drives its children explicitly every physics frame, always in the
+## same order, independent of node order in the scene tree:
+## navigation (where can I go) -> controller (what do I do) -> locomotion (do it).
 ##
 ## Two ways to give a character a controller:
 ## - In the editor: add a controller node as a child and drag it into
@@ -25,6 +25,8 @@ signal controller_changed(new_controller: CharacterController)
 
 @export_group("Components")
 @export var locomotion: LocomotionComponent
+## Optional: only characters that path-find need it (AI for now).
+@export var navigation: NavigationComponent
 
 ## Normalized direction the character is looking at.
 ## Written only by the locomotion component, read by everyone else.
@@ -44,6 +46,8 @@ func _ready() -> void:
 		push_error("Character '%s' has no LocomotionComponent assigned." % name)
 	else:
 		locomotion.setup(self)
+	if navigation != null:
+		navigation.setup(self)
 
 	# A controller set from code before _ready() wins over the editor one.
 	if _controller == null and initial_controller != null:
@@ -58,6 +62,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if navigation != null:
+		navigation.tick(delta)
 	if _controller != null and _controller.enabled:
 		_controller.tick(delta)
 	if locomotion != null:
