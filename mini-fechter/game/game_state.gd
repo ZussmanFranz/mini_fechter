@@ -18,6 +18,7 @@ const ROUT_THRESHOLD := 0.6
 
 var match_state: MatchState = MatchState.SETUP
 var is_tactical_paused: bool = false
+var friendly_fire: bool = false
 
 ## team_id -> Array of registered characters.
 var _teams: Dictionary[int, Array] = {}
