@@ -24,6 +24,8 @@ signal controller_changed(new_controller: CharacterController)
 @export var initial_controller: CharacterController
 
 @export_group("Components")
+@export var health: HealthComponent
+@export var stamina: StaminaComponent
 @export var locomotion: LocomotionComponent
 ## Optional: only characters that path-find need it (AI for now).
 @export var navigation: NavigationComponent
@@ -42,6 +44,14 @@ func _ready() -> void:
 		push_error("Character '%s' has no CharacterStats assigned." % name)
 
 	# Components first: controllers may use them in their own setup.
+	if health == null:
+		push_error("Character '%s' has no HealthComponent assigned." % name)
+	else:
+		health.setup(self)
+	if stamina == null:
+		push_error("Character '%s' has no StaminaComponent assigned." % name)
+	else:
+		stamina.setup(self)
 	if locomotion == null:
 		push_error("Character '%s' has no LocomotionComponent assigned." % name)
 	else:
@@ -68,6 +78,15 @@ func _physics_process(delta: float) -> void:
 		_controller.tick(delta)
 	if locomotion != null:
 		locomotion.tick(delta)
+	if stamina != null:
+		stamina.tick(delta)
+
+
+# === Queries ===
+
+## A character without a HealthComponent counts as alive: it cannot be hurt.
+func is_alive() -> bool:
+	return health == null or health.is_alive()
 
 
 # === Controller ===
