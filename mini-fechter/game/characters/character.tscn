@@ -6,11 +6,13 @@
 [ext_resource type="Script" uid="uid://dqgf8oklmoipv" path="res://visuals/characters/placeholder_character_visual.gd" id="4_pt0ta"]
 [ext_resource type="Script" uid="uid://1w6ilru7a2dr" path="res://game/characters/components/health_component.gd" id="5_psm8m"]
 [ext_resource type="Script" uid="uid://b2k6anck8qjvw" path="res://game/characters/components/stamina_component.gd" id="6_t0hok"]
+[ext_resource type="Script" uid="uid://phyqeua7exqv" path="res://game/characters/components/combat_component.gd" id="7_gbgld"]
+[ext_resource type="Resource" uid="uid://bpqgstk8gkpua" path="res://data/attacks/basic_melee.tres" id="8_7pd6n"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_135rp"]
 radius = 16.0
 
-[node name="Character" type="CharacterBody2D" unique_id=1529981121 node_paths=PackedStringArray("health", "stamina", "locomotion")]
+[node name="Character" type="CharacterBody2D" unique_id=1529981121 node_paths=PackedStringArray("health", "stamina", "combat", "locomotion")]
 collision_layer = 2
 collision_mask = 3
 motion_mode = 1
@@ -18,6 +20,7 @@ script = ExtResource("1_bwt3b")
 stats = ExtResource("2_ygg2l")
 health = NodePath("HealthComponent")
 stamina = NodePath("StaminaComponent")
+combat = NodePath("CombatComponent")
 locomotion = NodePath("LocomotionComponent")
 metadata/_custom_type_script = "uid://778mdjpn5iih"
 
@@ -40,3 +43,8 @@ metadata/_custom_type_script = "uid://1w6ilru7a2dr"
 [node name="StaminaComponent" type="Node" parent="." unique_id=2008222703]
 script = ExtResource("6_t0hok")
 metadata/_custom_type_script = "uid://b2k6anck8qjvw"
+
+[node name="CombatComponent" type="Node" parent="." unique_id=1539770145]
+script = ExtResource("7_gbgld")
+attack = ExtResource("8_7pd6n")
+metadata/_custom_type_script = "uid://phyqeua7exqv"

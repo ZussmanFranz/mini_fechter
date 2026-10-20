@@ -7,7 +7,8 @@ extends CharacterBody2D
 ##
 ## Character drives its children explicitly every physics frame, always in the
 ## same order, independent of node order in the scene tree:
-## navigation (where can I go) -> controller (what do I do) -> locomotion (do it).
+## navigation (where can I go) -> controller (what do I do) -> locomotion and
+## combat (do it) -> stamina (regenerate after this frame's spending).
 ##
 ## Two ways to give a character a controller:
 ## - In the editor: add a controller node as a child and drag it into
@@ -26,6 +27,7 @@ signal controller_changed(new_controller: CharacterController)
 @export_group("Components")
 @export var health: HealthComponent
 @export var stamina: StaminaComponent
+@export var combat: CombatComponent
 @export var locomotion: LocomotionComponent
 ## Optional: only characters that path-find need it (AI for now).
 @export var navigation: NavigationComponent
@@ -52,6 +54,10 @@ func _ready() -> void:
 		push_error("Character '%s' has no StaminaComponent assigned." % name)
 	else:
 		stamina.setup(self)
+	if combat == null:
+		push_error("Character '%s' has no CombatComponent assigned." % name)
+	else:
+		combat.setup(self)
 	if locomotion == null:
 		push_error("Character '%s' has no LocomotionComponent assigned." % name)
 	else:
@@ -78,6 +84,8 @@ func _physics_process(delta: float) -> void:
 		_controller.tick(delta)
 	if locomotion != null:
 		locomotion.tick(delta)
+	if combat != null:
+		combat.tick(delta)
 	if stamina != null:
 		stamina.tick(delta)
 
@@ -87,6 +95,36 @@ func _physics_process(delta: float) -> void:
 ## A character without a HealthComponent counts as alive: it cannot be hurt.
 func is_alive() -> bool:
 	return health == null or health.is_alive()
+
+
+# === Actions ===
+# High-level actions coordinate several components, so the player and the AI
+# go through the same rules instead of each re-implementing them.
+
+## Starts the current attack if the character is ready and can pay for it.
+## Returns true if the attack started.
+func try_attack() -> bool:
+	if not is_alive() or combat == null or stamina == null:
+		return false
+	# Check readiness first so stamina is never spent on an attack that cannot start.
+	if not combat.is_ready():
+		return false
+	var attack := combat.attack
+	if not stamina.try_spend(attack.stamina_cost):
+		return false
+	if attack.stamina_max_cost > 0.0:
+		stamina.reduce_max(attack.stamina_max_cost)
+	# TODO: remove print below
+	print(name, " attacks, stamina left: ", stamina.pool.get_current())
+	return combat.start_attack()
+
+
+## Entry point for every hit landing on this character.
+func receive_hit(hit: HitData) -> void:
+	if health != null:
+		health.take_damage(hit)
+	# TODO: remove print below
+	print(name, " hit for ", hit.damage, ", hp left: ", health.pool.get_current())
 
 
 # === Controller ===
