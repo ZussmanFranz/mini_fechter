@@ -31,3 +31,6 @@ extends Resource
 @export_range(0.0, 200.0, 0.5, "suffix:/s") var stamina_regen: float = 15.0
 ## Pause after the last spend before regeneration starts.
 @export_range(0.0, 10.0, 0.05, "suffix:s") var stamina_regen_delay: float = 1.0
+## Share of base max stamina to regain before exhaustion ends. Keeps the
+## character from flickering between exhausted and not near zero.
+@export_range(0.0, 1.0, 0.01) var exhaustion_recovery: float = 0.25
