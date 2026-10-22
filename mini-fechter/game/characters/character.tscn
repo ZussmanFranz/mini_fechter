@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://778mdjpn5iih" path="res://game/characters/character.gd" id="1_bwt3b"]
 [ext_resource type="Resource" uid="uid://boytx6a2y3i43" path="res://data/characters/default_stats.tres" id="2_ygg2l"]
+[ext_resource type="Script" uid="uid://btbt4354jyti4" path="res://visuals/characters/character_bars.gd" id="3_7pd6n"]
 [ext_resource type="Script" uid="uid://c1r681r82qrin" path="res://game/characters/components/locomotion_component.gd" id="4_8kqs7"]
 [ext_resource type="Script" uid="uid://dqgf8oklmoipv" path="res://visuals/characters/placeholder_character_visual.gd" id="4_pt0ta"]
 [ext_resource type="Script" uid="uid://1w6ilru7a2dr" path="res://game/characters/components/health_component.gd" id="5_psm8m"]
@@ -23,6 +24,11 @@ stamina = NodePath("StaminaComponent")
 combat = NodePath("CombatComponent")
 locomotion = NodePath("LocomotionComponent")
 metadata/_custom_type_script = "uid://778mdjpn5iih"
+
+[node name="CharacterBars" type="Node2D" parent="." unique_id=1929440433 node_paths=PackedStringArray("character")]
+script = ExtResource("3_7pd6n")
+character = NodePath("..")
+metadata/_custom_type_script = "uid://btbt4354jyti4"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1181484725]
 shape = SubResource("CircleShape2D_135rp")
