@@ -53,6 +53,17 @@ func get_current_attack() -> AttackData:
 	return _current_attack
 
 
+## How far the current state (windup or recovery) has progressed, 0..1.
+## 0 when ready. Lets visuals animate without keeping their own timers.
+func get_state_progress() -> float:
+	match _state:
+		State.WINDUP:
+			return _get_progress(_current_attack.windup)
+		State.RECOVERY:
+			return _get_progress(_current_attack.recovery)
+	return 0.0
+
+
 # === Commands ===
 
 ## Starts the windup. Returns false if an attack is already in progress.
@@ -106,6 +117,12 @@ static func is_in_arc(origin: Vector2, facing: Vector2, point: Vector2, arc: flo
 
 
 # === Private ===
+
+func _get_progress(duration: float) -> float:
+	if duration <= 0.0:
+		return 1.0
+	return clampf(1.0 - _time_left / duration, 0.0, 1.0)
+
 
 func _strike() -> void:
 	var targets := _find_targets()

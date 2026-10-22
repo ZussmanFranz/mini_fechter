@@ -64,6 +64,16 @@ func test_cancel_aborts_without_strike() -> void:
 	assert_signal_not_emitted(_combat, "attack_struck")
 
 
+func test_progress_is_zero_when_ready() -> void:
+	assert_almost_eq(_combat.get_state_progress(), 0.0, TOLERANCE)
+
+
+func test_progress_follows_windup() -> void:
+	_combat.start_attack()
+	_combat.tick(0.15)  # half of 0.3
+	assert_almost_eq(_combat.get_state_progress(), 0.5, TOLERANCE)
+
+
 func test_not_ready_without_attack_data() -> void:
 	_combat.attack = null
 	assert_false(_combat.is_ready())
