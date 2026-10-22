@@ -7,7 +7,8 @@ extends CharacterBody2D
 ##
 ## Character drives its children explicitly every physics frame, always in the
 ## same order, independent of node order in the scene tree:
-## navigation (where can I go) -> controller (what do I do) -> locomotion (do it).
+## navigation (where can I go) -> controller (what do I do) -> locomotion and
+## combat (do it) -> stamina (regenerate after this frame's spending).
 ##
 ## Two ways to give a character a controller:
 ## - In the editor: add a controller node as a child and drag it into
@@ -24,6 +25,9 @@ signal controller_changed(new_controller: CharacterController)
 @export var initial_controller: CharacterController
 
 @export_group("Components")
+@export var health: HealthComponent
+@export var stamina: StaminaComponent
+@export var combat: CombatComponent
 @export var locomotion: LocomotionComponent
 ## Optional: only characters that path-find need it (AI for now).
 @export var navigation: NavigationComponent
@@ -42,6 +46,19 @@ func _ready() -> void:
 		push_error("Character '%s' has no CharacterStats assigned." % name)
 
 	# Components first: controllers may use them in their own setup.
+	if health == null:
+		push_error("Character '%s' has no HealthComponent assigned." % name)
+	else:
+		health.setup(self)
+		health.died.connect(_on_health_died)
+	if stamina == null:
+		push_error("Character '%s' has no StaminaComponent assigned." % name)
+	else:
+		stamina.setup(self)
+	if combat == null:
+		push_error("Character '%s' has no CombatComponent assigned." % name)
+	else:
+		combat.setup(self)
 	if locomotion == null:
 		push_error("Character '%s' has no LocomotionComponent assigned." % name)
 	else:
@@ -68,6 +85,43 @@ func _physics_process(delta: float) -> void:
 		_controller.tick(delta)
 	if locomotion != null:
 		locomotion.tick(delta)
+	if combat != null:
+		combat.tick(delta)
+	if stamina != null:
+		stamina.tick(delta)
+
+
+# === Queries ===
+
+## A character without a HealthComponent counts as alive: it cannot be hurt.
+func is_alive() -> bool:
+	return health == null or health.is_alive()
+
+
+# === Actions ===
+# High-level actions coordinate several components, so the player and the AI
+# go through the same rules instead of each re-implementing them.
+
+## Starts the current attack if the character is ready and can pay for it.
+## Returns true if the attack started.
+func try_attack() -> bool:
+	if not is_alive() or combat == null or stamina == null:
+		return false
+	# Check readiness first so stamina is never spent on an attack that cannot start.
+	if not combat.is_ready():
+		return false
+	var attack := combat.attack
+	if not stamina.try_spend(attack.stamina_cost):
+		return false
+	if attack.stamina_max_cost > 0.0:
+		stamina.reduce_max(attack.stamina_max_cost)
+	return combat.start_attack()
+
+
+## Entry point for every hit landing on this character.
+func receive_hit(hit: HitData) -> void:
+	if health != null:
+		health.take_damage(hit)
 
 
 # === Controller ===
@@ -95,7 +149,34 @@ func set_controller(new_controller: CharacterController) -> void:
 	controller_changed.emit(_controller)
 
 
+# === Signal handlers ===
+
+func _on_health_died() -> void:
+	_die()
+
+
 # === Private ===
+
+## What death means for the body. The node stays in the scene as a corpse:
+## it no longer acts, moves or collides, but visuals can still show it.
+func _die() -> void:
+	if combat != null:
+		combat.cancel()
+	if navigation != null:
+		navigation.deactivate()
+	if _controller != null:
+		# Disabling also releases the controller's movement and aim intent.
+		_controller.enabled = false
+	if locomotion != null:
+		locomotion.stop()
+	velocity = Vector2.ZERO
+	# Deferred: death can happen in the middle of another character's physics
+	# query (its strike), and collision should not change under that query.
+	set_deferred(&"collision_layer", 0)
+	set_deferred(&"collision_mask", 0)
+	set_physics_process(false)
+	EventBus.character_died.emit(self)
+
 
 func _attach_controller(controller: CharacterController) -> void:
 	var parent := controller.get_parent()
