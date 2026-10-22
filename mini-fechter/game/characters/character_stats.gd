@@ -2,8 +2,8 @@ class_name CharacterStats
 extends Resource
 ## Base stats of a character, edited in the inspector or generated procedurally.
 ##
-## These are BASE values. Temporary effects (wounds, morale, traits) are never here.
-## Components compute effective values on top of them.
+## These are BASE values. Temporary effects (wounds, morale, traits) never write
+## here; components compute effective values on top of them.
 ## Shared .tres files are read-only at runtime: call duplicate() if a character
 ## needs its own mutable copy.
 
@@ -19,3 +19,18 @@ extends Resource
 ## Maximum turning speed of the facing direction. Stored in radians per second,
 ## shown in degrees in the inspector. TAU = 360°/s, a half turn takes 0.5 s.
 @export_range(0.0, 1440.0, 1.0, "radians_as_degrees", "suffix:°/s") var turn_speed: float = TAU
+
+@export_group("Health")
+## Health at the start of a fight.
+@export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0
+
+@export_group("Stamina")
+## Stamina at the start of a fight.
+@export_range(0.0, 1000.0, 1.0) var max_stamina: float = 100.0
+## Stamina restored per second once regeneration has started.
+@export_range(0.0, 200.0, 0.5, "suffix:/s") var stamina_regen: float = 15.0
+## Pause after the last spend before regeneration starts.
+@export_range(0.0, 10.0, 0.05, "suffix:s") var stamina_regen_delay: float = 1.0
+## Share of base max stamina to regain before exhaustion ends. Keeps the
+## character from flickering between exhausted and not near zero.
+@export_range(0.0, 1.0, 0.01) var exhaustion_recovery: float = 0.25
