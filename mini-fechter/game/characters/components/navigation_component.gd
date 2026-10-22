@@ -56,6 +56,14 @@ func stop() -> void:
 		agent.velocity = Vector2.ZERO
 
 
+## Stops for good: drops the target and leaves avoidance, so other agents no
+## longer steer around this character (e.g. a corpse they can walk over).
+func deactivate() -> void:
+	stop()
+	if agent != null:
+		agent.avoidance_enabled = false
+
+
 # === Queries ===
 
 ## True when there is no target or it has been reached.

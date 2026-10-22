@@ -50,6 +50,7 @@ func _ready() -> void:
 		push_error("Character '%s' has no HealthComponent assigned." % name)
 	else:
 		health.setup(self)
+		health.died.connect(_on_health_died)
 	if stamina == null:
 		push_error("Character '%s' has no StaminaComponent assigned." % name)
 	else:
@@ -114,8 +115,6 @@ func try_attack() -> bool:
 		return false
 	if attack.stamina_max_cost > 0.0:
 		stamina.reduce_max(attack.stamina_max_cost)
-	# TODO: remove print below
-	print(name, " attacks, stamina left: ", stamina.pool.get_current())
 	return combat.start_attack()
 
 
@@ -123,8 +122,6 @@ func try_attack() -> bool:
 func receive_hit(hit: HitData) -> void:
 	if health != null:
 		health.take_damage(hit)
-	# TODO: remove print below
-	print(name, " hit for ", hit.damage, ", hp left: ", health.pool.get_current())
 
 
 # === Controller ===
@@ -152,7 +149,34 @@ func set_controller(new_controller: CharacterController) -> void:
 	controller_changed.emit(_controller)
 
 
+# === Signal handlers ===
+
+func _on_health_died() -> void:
+	_die()
+
+
 # === Private ===
+
+## What death means for the body. The node stays in the scene as a corpse:
+## it no longer acts, moves or collides, but visuals can still show it.
+func _die() -> void:
+	if combat != null:
+		combat.cancel()
+	if navigation != null:
+		navigation.deactivate()
+	if _controller != null:
+		# Disabling also releases the controller's movement and aim intent.
+		_controller.enabled = false
+	if locomotion != null:
+		locomotion.stop()
+	velocity = Vector2.ZERO
+	# Deferred: death can happen in the middle of another character's physics
+	# query (its strike), and collision should not change under that query.
+	set_deferred(&"collision_layer", 0)
+	set_deferred(&"collision_mask", 0)
+	set_physics_process(false)
+	EventBus.character_died.emit(self)
+
 
 func _attach_controller(controller: CharacterController) -> void:
 	var parent := controller.get_parent()
