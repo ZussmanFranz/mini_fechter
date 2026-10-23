@@ -13,8 +13,6 @@ enum MatchState { SETUP, RUNNING, ENDED }
 enum EndReason { ELIMINATED, ROUTED }
 
 const NO_TEAM := -1
-## Share of a team's fighters that must be dead or fled before the team is routed.
-const ROUT_THRESHOLD := 0.6
 
 var match_state: MatchState = MatchState.SETUP
 var is_tactical_paused: bool = false
@@ -118,19 +116,13 @@ func _find_team_of(character: Node2D) -> int:
 func _check_end_conditions() -> void:
 	if match_state != MatchState.RUNNING:
 		return
+	# TODO: end by rout once morale emits band_routed; for now a team must be wiped out.
 	var remaining: Array[int] = []
-	var routed := false
 	for team_id: int in _teams:
-		var strength := get_team_strength(team_id)
-		if strength <= 0.0:
-			continue
-		if strength <= 1.0 - ROUT_THRESHOLD:
-			routed = true
-			# TODO: routing should come from morale (band_routed event), not only counts.
-			continue
-		remaining.append(team_id)
+		if get_team_strength(team_id) > 0.0:
+			remaining.append(team_id)
 	if remaining.size() == 1:
-		_end_match(remaining[0], EndReason.ROUTED if routed else EndReason.ELIMINATED)
+		_end_match(remaining[0], EndReason.ELIMINATED)
 
 
 func _end_match(winner_team_id: int, reason: EndReason) -> void:
