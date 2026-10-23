@@ -1,6 +1,7 @@
 [gd_scene format=4 uid="uid://2esdlhymje1c"]
 
 [ext_resource type="Script" uid="uid://bidnnfdpmp3ie" path="res://debug/click_move_orders.gd" id="1_4x1wj"]
+[ext_resource type="Script" path="res://game/level/sandbox.gd" id="3_sandbox"]
 [ext_resource type="PackedScene" uid="uid://dlo630xq1b36q" path="res://game/characters/captain.tscn" id="1_c8ayu"]
 [ext_resource type="PackedScene" uid="uid://cxrbvfice4uab" path="res://game/characters/fighter.tscn" id="2_4x1wj"]
 [ext_resource type="PackedScene" path="res://game/level/building.tscn" id="2_building"]
@@ -32,6 +33,7 @@ parsed_geometry_type = 1
 agent_radius = 17.07
 
 [node name="TestLevel" type="Node2D" unique_id=393732650]
+script = ExtResource("3_sandbox")
 
 [node name="ClickMoveOrders" type="Node2D" parent="." unique_id=384869433]
 script = ExtResource("1_4x1wj")
