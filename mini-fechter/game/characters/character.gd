@@ -7,7 +7,8 @@ extends CharacterBody2D
 ##
 ## Character drives its children explicitly every physics frame, always in the
 ## same order, independent of node order in the scene tree:
-## navigation (where can I go) -> controller (what do I do) -> locomotion and
+## perception (what do I see) -> navigation (where can I go) ->
+## controller (what do I do) -> locomotion and
 ## combat (do it) -> stamina (regenerate after this frame's spending).
 ##
 ## Two ways to give a character a controller:
@@ -31,6 +32,8 @@ signal controller_changed(new_controller: CharacterController)
 @export var locomotion: LocomotionComponent
 ## Optional: only characters that path-find need it (AI for now).
 @export var navigation: NavigationComponent
+## Optional: only characters that need to know who they see.
+@export var perception: PerceptionComponent
 
 ## Normalized direction the character is looking at.
 ## Written only by the locomotion component, read by everyone else.
@@ -65,6 +68,8 @@ func _ready() -> void:
 		locomotion.setup(self)
 	if navigation != null:
 		navigation.setup(self)
+	if perception != null:
+		perception.setup(self)
 
 	# A controller set from code before _ready() wins over the editor one.
 	if _controller == null and initial_controller != null:
@@ -79,6 +84,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if perception != null:
+		perception.tick(delta)
 	if navigation != null:
 		navigation.tick(delta)
 	if _controller != null and _controller.enabled:

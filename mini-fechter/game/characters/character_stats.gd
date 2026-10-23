@@ -20,6 +20,10 @@ extends Resource
 ## shown in degrees in the inspector. TAU = 360°/s, a half turn takes 0.5 s.
 @export_range(0.0, 1440.0, 1.0, "radians_as_degrees", "suffix:°/s") var turn_speed: float = TAU
 
+@export_group("Perception")
+## How far the character can see. Walls still block the view inside this range.
+@export_range(0.0, 2000.0, 1.0, "suffix:px") var sight_range: float = 300.0
+
 @export_group("Health")
 ## Health at the start of a fight.
 @export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0
