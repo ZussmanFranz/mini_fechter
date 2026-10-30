@@ -8,11 +8,13 @@ const ALLY_COLOR := Color(0.2, 0.8, 0.3)
 const WIDTH := 1.5
 
 
+func _init() -> void:
+	display_name = "Line of sight"
+
+
 func _draw_layer() -> void:
-	for team_id: int in GameState.get_team_ids():
-		for member: Variant in GameState.get_team(team_id):
-			if is_instance_valid(member):
-				_draw_sight_lines(member as Character)
+	for character in get_characters():
+		_draw_sight_lines(character)
 
 
 func _draw_sight_lines(observer: Character) -> void:

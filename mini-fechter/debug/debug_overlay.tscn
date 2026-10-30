@@ -1,17 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://debug/debug_overlay.gd" id="1_overlay"]
-[ext_resource type="Script" path="res://debug/layers/path_debug_layer.gd" id="2_path"]
-[ext_resource type="Script" path="res://debug/layers/visibility_debug_layer.gd" id="3_vis"]
 
 [node name="DebugOverlay" type="Node2D"]
 z_index = 100
 script = ExtResource("1_overlay")
-
-[node name="PathLayer" type="Node2D" parent="."]
-script = ExtResource("2_path")
-display_name = "Paths"
-
-[node name="VisibilityLayer" type="Node2D" parent="."]
-script = ExtResource("3_vis")
-display_name = "Line of sight"

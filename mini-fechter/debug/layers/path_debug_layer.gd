@@ -6,12 +6,13 @@ const COLOR := Color(1.0, 0.85, 0.2)
 const WIDTH := 2.0
 
 
+func _init() -> void:
+	display_name = "Paths"
+
+
 func _draw_layer() -> void:
-	for team_id: int in GameState.get_team_ids():
-		# Variant, not Character: a freed instance would fail a typed assignment.
-		for member: Variant in GameState.get_team(team_id):
-			if is_instance_valid(member):
-				_draw_path(member as Character)
+	for character in get_characters():
+		_draw_path(character)
 
 
 func _draw_path(character: Character) -> void:

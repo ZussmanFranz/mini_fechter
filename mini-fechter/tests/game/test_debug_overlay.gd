@@ -22,13 +22,22 @@ func test_set_debug_enabled_shows_overlay() -> void:
 	assert_true(_overlay.visible)
 
 
-func test_menu_has_checkbox_per_layer() -> void:
-	var boxes := _overlay.find_children("*", "CheckBox", true, false)
-	assert_eq(boxes.size(), 1)
-	assert_eq((boxes[0] as CheckBox).text, "Test layer")
+func test_menu_has_checkbox_for_hand_placed_layer() -> void:
+	assert_not_null(_find_box("Test layer"))
+
+
+func test_layers_from_layers_dir_are_added_automatically() -> void:
+	assert_not_null(_find_box("Paths"))
+	assert_not_null(_find_box("Line of sight"))
 
 
 func test_checkbox_switches_layer() -> void:
-	var box := _overlay.find_children("*", "CheckBox", true, false)[0] as CheckBox
-	box.button_pressed = false
+	_find_box("Test layer").button_pressed = false
 	assert_false(_layer.enabled)
+
+
+func _find_box(text: String) -> CheckBox:
+	for box in _overlay.find_children("*", "CheckBox", true, false):
+		if (box as CheckBox).text == text:
+			return box as CheckBox
+	return null
