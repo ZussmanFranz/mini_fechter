@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bidnnfdpmp3ie" path="res://debug/click_move_orders.gd" id="1_4x1wj"]
 [ext_resource type="Script" path="res://game/level/sandbox.gd" id="3_sandbox"]
+[ext_resource type="PackedScene" path="res://debug/debug_overlay.tscn" id="5_debug"]
 [ext_resource type="PackedScene" path="res://game/ui/match_result.tscn" id="4_result"]
 [ext_resource type="PackedScene" uid="uid://dlo630xq1b36q" path="res://game/characters/captain.tscn" id="1_c8ayu"]
 [ext_resource type="PackedScene" uid="uid://cxrbvfice4uab" path="res://game/characters/fighter.tscn" id="2_4x1wj"]
@@ -74,3 +75,5 @@ position = Vector2(223, 371)
 team_id = 2
 
 [node name="MatchResult" parent="." instance=ExtResource("4_result")]
+
+[node name="DebugOverlay" parent="." instance=ExtResource("5_debug")]
