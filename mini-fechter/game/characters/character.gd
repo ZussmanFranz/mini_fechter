@@ -24,6 +24,9 @@ signal controller_changed(new_controller: CharacterController)
 ## Controller placed in the editor. Must be a child of this character.
 ## Read once in _ready(); at runtime use set_controller() instead.
 @export var initial_controller: CharacterController
+## What a corpse still collides with. Should be the world layer only: corpses
+## stop at walls (e.g. when knocked back) but others walk through them.
+@export_flags_2d_physics var corpse_collision_mask: int = 1
 
 @export_group("Components")
 @export var health: HealthComponent
@@ -84,6 +87,9 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_alive():
+		_tick_corpse(delta)
+		return
 	if perception != null:
 		perception.tick(delta)
 	if navigation != null:
@@ -126,7 +132,13 @@ func try_attack() -> bool:
 
 
 ## Entry point for every hit landing on this character.
+## Hits on a corpse are ignored.
 func receive_hit(hit: HitData) -> void:
+	if not is_alive():
+		return
+	# Max stamina is worn down by every hit, blocked or not.
+	if stamina != null and hit.stamina_max_damage > 0.0:
+		stamina.reduce_max(hit.stamina_max_damage)
 	if health != null:
 		health.take_damage(hit)
 
@@ -165,7 +177,8 @@ func _on_health_died() -> void:
 # === Private ===
 
 ## What death means for the body. The node stays in the scene as a corpse:
-## it no longer acts, moves or collides, but visuals can still show it.
+## it no longer thinks or acts, and others pass through it, but it still has
+## physics, so it can slide to a stop and later be pushed around.
 func _die() -> void:
 	if combat != null:
 		combat.cancel()
@@ -175,14 +188,20 @@ func _die() -> void:
 		# Disabling also releases the controller's movement and aim intent.
 		_controller.enabled = false
 	if locomotion != null:
+		# No velocity reset: a character that dies running slides to a stop.
 		locomotion.stop()
-	velocity = Vector2.ZERO
 	# Deferred: death can happen in the middle of another character's physics
 	# query (its strike), and collision should not change under that query.
 	set_deferred(&"collision_layer", 0)
-	set_deferred(&"collision_mask", 0)
-	set_physics_process(false)
+	set_deferred(&"collision_mask", corpse_collision_mask)
 	EventBus.character_died.emit(self)
+
+
+## A corpse only moves: friction brings it to rest, walls still stop it.
+## Knockback later = give the corpse a velocity; this keeps it working.
+func _tick_corpse(delta: float) -> void:
+	if locomotion != null:
+		locomotion.tick(delta)
 
 
 func _attach_controller(controller: CharacterController) -> void:
