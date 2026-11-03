@@ -15,6 +15,9 @@ signal changed
 ## current reached zero. Fires once per drop to zero, not on every spend at zero.
 signal depleted
 
+## Values below this count as zero.
+const SNAP_EPSILON := 0.001
+
 var _base_max: float = 0.0
 var _max_penalty: float = 0.0
 var _current: float = 0.0
@@ -118,11 +121,17 @@ func reduce_max(amount: float) -> float:
 
 ## Single place that writes state and emits signals.
 func _apply(new_current: float, new_penalty: float) -> void:
-	if is_equal_approx(new_current, _current) and is_equal_approx(new_penalty, _max_penalty):
+	var penalty := clampf(new_penalty, 0.0, _base_max)
+	var current := clampf(new_current, 0.0, _base_max - penalty)
+	# Float dust: a pool drained in many small steps (a guard burning stamina
+	# every frame) ends up at 1e-13 instead of 0. Snap it, so it really empties.
+	if current < SNAP_EPSILON:
+		current = 0.0
+	if current == _current and penalty == _max_penalty:
 		return
 	var was_empty := is_empty()
-	_max_penalty = clampf(new_penalty, 0.0, _base_max)
-	_current = clampf(new_current, 0.0, get_effective_max())
+	_max_penalty = penalty
+	_current = current
 	changed.emit()
 	if not was_empty and is_empty():
 		depleted.emit()

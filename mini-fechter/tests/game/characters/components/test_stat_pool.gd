@@ -141,3 +141,15 @@ func test_depleted_emitted_again_after_refill() -> void:
 	_pool.restore(50.0)
 	_pool.drain(50.0)
 	assert_signal_emit_count(_pool, "depleted", 2)
+
+
+# === Float precision ===
+
+func test_many_small_drains_really_empty_the_pool() -> void:
+	watch_signals(_pool)
+	# Like a guard burning 5/s at 60 fps: 1200 tiny steps leave float dust.
+	for i: int in range(1300):
+		_pool.drain(5.0 / 60.0)
+	assert_true(_pool.is_empty())
+	assert_almost_eq(_pool.get_current(), 0.0, 0.0)
+	assert_signal_emit_count(_pool, "depleted", 1)

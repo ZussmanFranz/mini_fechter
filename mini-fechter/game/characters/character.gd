@@ -126,6 +126,9 @@ func is_alive() -> bool:
 func try_attack() -> bool:
 	if not is_alive() or combat == null or stamina == null:
 		return false
+	# Attacking out of the guard lowers it; if the attack cannot start, it is
+	# raised again next frame as long as the controller still wants it.
+	combat.stop_guard()
 	# Check readiness first so stamina is never spent on an attack that cannot start.
 	if not combat.is_ready():
 		return false
