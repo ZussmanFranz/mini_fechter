@@ -38,3 +38,12 @@ extends Resource
 ## Share of base max stamina to regain before exhaustion ends. Keeps the
 ## character from flickering between exhausted and not near zero.
 @export_range(0.0, 1.0, 0.01) var exhaustion_recovery: float = 0.25
+
+@export_group("Guard")
+## Width of the sector in front of the character that the guard covers.
+## Hits from outside it (sides, back) cannot be blocked.
+@export_range(0.0, 360.0, 1.0, "radians_as_degrees", "suffix:°") var guard_arc: float = TAU / 3.0
+## Stamina burnt per second while the guard is up. Regeneration is paused meanwhile.
+@export_range(0.0, 100.0, 0.5, "suffix:/s") var guard_stamina_drain: float = 5.0
+## Movement speed multiplier while the guard is up.
+@export_range(0.0, 1.0, 0.05) var guard_move_multiplier: float = 0.5
