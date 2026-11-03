@@ -8,7 +8,7 @@ extends CharacterBody2D
 ## Character drives its children explicitly every physics frame, always in the
 ## same order, independent of node order in the scene tree:
 ## perception (what do I see) -> navigation (where can I go) ->
-## controller (what do I do) -> locomotion and
+## controller (what do I want) -> guard (raise/hold/lower) -> locomotion and
 ## combat (do it) -> stamina (regenerate after this frame's spending).
 ##
 ## Two ways to give a character a controller:
@@ -18,6 +18,9 @@ extends CharacterBody2D
 ##   character to the scene tree.
 
 signal controller_changed(new_controller: CharacterController)
+## A hit landed on this character, whatever its result. Emitted before health
+## changes, so `damaged`/`died` always come after it.
+signal hit_received(hit: HitData, outcome: HitOutcome)
 
 @export var stats: CharacterStats
 @export var team_id: int = 0
@@ -43,6 +46,8 @@ signal controller_changed(new_controller: CharacterController)
 var facing: Vector2 = Vector2.RIGHT
 
 var _controller: CharacterController = null
+## Whether the controller wants the guard up. The guard follows it when it can.
+var _wants_guard: bool = false
 
 
 func _ready() -> void:
@@ -96,6 +101,7 @@ func _physics_process(delta: float) -> void:
 		navigation.tick(delta)
 	if _controller != null and _controller.enabled:
 		_controller.tick(delta)
+	_update_guard(delta)
 	if locomotion != null:
 		locomotion.tick(delta)
 	if combat != null:
@@ -131,16 +137,35 @@ func try_attack() -> bool:
 	return combat.start_attack()
 
 
-## Entry point for every hit landing on this character.
-## Hits on a corpse are ignored.
-func receive_hit(hit: HitData) -> void:
+## Wish to hold the guard up (true) or down (false). Kept until changed, like
+## movement intent. The guard rises only when the character can raise it:
+## not attacking, not stunned, not exhausted.
+func set_guarding(value: bool) -> void:
+	_wants_guard = value
+
+
+## Entry point for every hit landing on this character. The rules live in
+## CombatComponent.resolve_hit(); this only applies the outcome.
+## Returns the outcome, or null if the hit was ignored (corpse).
+func receive_hit(hit: HitData) -> HitOutcome:
 	if not is_alive():
-		return
-	# Max stamina is worn down by every hit, blocked or not.
-	if stamina != null and hit.stamina_max_damage > 0.0:
-		stamina.reduce_max(hit.stamina_max_damage)
-	if health != null:
-		health.take_damage(hit)
+		return null
+	var is_guarding := combat != null and combat.is_guarding()
+	var stamina_left := stamina.pool.get_current() if stamina != null else 0.0
+	var outcome := CombatComponent.resolve_hit(hit, is_guarding, facing, stamina_left, stats)
+
+	if stamina != null:
+		if outcome.stamina_damage > 0.0:
+			stamina.drain(outcome.stamina_damage)
+		if outcome.stamina_max_damage > 0.0:
+			stamina.reduce_max(outcome.stamina_max_damage)
+	velocity += outcome.knockback
+	if combat != null and outcome.result == HitOutcome.Result.GUARD_BROKEN:
+		combat.stun(outcome.stun)
+	hit_received.emit(hit, outcome)
+	if health != null and outcome.health_damage > 0.0:
+		health.take_damage(hit, outcome.health_damage)
+	return outcome
 
 
 # === Controller ===
@@ -184,6 +209,7 @@ func _die() -> void:
 		combat.cancel()
 	if navigation != null:
 		navigation.deactivate()
+	_wants_guard = false
 	if _controller != null:
 		# Disabling also releases the controller's movement and aim intent.
 		_controller.enabled = false
@@ -202,6 +228,25 @@ func _die() -> void:
 func _tick_corpse(delta: float) -> void:
 	if locomotion != null:
 		locomotion.tick(delta)
+
+
+## Raises, holds or lowers the guard according to _wants_guard, and applies
+## its costs: stamina drain (which also pauses regeneration) and slower movement.
+func _update_guard(delta: float) -> void:
+	if combat == null or stats == null:
+		return
+	var can_hold := stamina == null or not stamina.is_exhausted()
+	if _wants_guard and can_hold:
+		# Fails quietly while attacking or stunned; retried next frame.
+		combat.start_guard()
+	else:
+		combat.stop_guard()
+
+	var guarding := combat.is_guarding()
+	if guarding and stamina != null:
+		stamina.drain(stats.guard_stamina_drain * delta)
+	if locomotion != null:
+		locomotion.speed_multiplier = stats.guard_move_multiplier if guarding else 1.0
 
 
 func _attach_controller(controller: CharacterController) -> void:
