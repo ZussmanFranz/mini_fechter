@@ -1,12 +1,20 @@
 class_name CombatComponent
 extends Node
-## Melee attacks: windup -> strike -> recovery.
+## Melee combat: attacks (windup -> strike -> recovery), guard and stun,
+## and the rules that decide what a hit does (resolve_hit).
 ##
-## Does not check or spend stamina: Character.try_attack() does that and then
-## calls start_attack(). At the strike the component finds targets in a sector
-## in front of the character and passes each one a HitData.
+## Does not check or spend stamina and does not apply hit outcomes:
+## Character coordinates that, so the player and the AI share the same rules.
 
-enum State { READY, WINDUP, RECOVERY }
+enum State {
+	READY,
+	WINDUP,
+	RECOVERY,
+	## Guard is up: can block hits from the front, cannot attack.
+	GUARD,
+	## Guard was broken: cannot attack or guard until the stun ends.
+	STUNNED,
+}
 
 ## The swing started (windup begins). Visuals can telegraph the attack here.
 signal attack_started(attack: AttackData)
@@ -27,6 +35,8 @@ const EPSILON := 0.0001
 var _character: Character = null
 var _state: State = State.READY
 var _time_left: float = 0.0
+## Full length of the current timed state, for progress.
+var _state_duration: float = 0.0
 ## The attack in progress. Kept separately so changing `attack` mid-swing is safe.
 var _current_attack: AttackData = null
 
@@ -40,72 +50,131 @@ func setup(character: Character) -> void:
 
 # === Queries ===
 
+## Ready to start an attack.
 func is_ready() -> bool:
 	return _state == State.READY and attack != null
+
+
+func is_guarding() -> bool:
+	return _state == State.GUARD
+
+
+func is_stunned() -> bool:
+	return _state == State.STUNNED
 
 
 func get_state() -> State:
 	return _state
 
 
-## The attack being performed, or null when ready.
+## The attack being performed, or null when not attacking.
 func get_current_attack() -> AttackData:
 	return _current_attack
 
 
-## How far the current state (windup or recovery) has progressed, 0..1.
-## 0 when ready. Lets visuals animate without keeping their own timers.
+## How far the current timed state (windup, recovery, stun) has progressed, 0..1.
+## 0 in untimed states. Lets visuals animate without keeping their own timers.
 func get_state_progress() -> float:
 	match _state:
-		State.WINDUP:
-			return _get_progress(_current_attack.windup)
-		State.RECOVERY:
-			return _get_progress(_current_attack.recovery)
+		State.WINDUP, State.RECOVERY, State.STUNNED:
+			if _state_duration <= 0.0:
+				return 1.0
+			return clampf(1.0 - _time_left / _state_duration, 0.0, 1.0)
 	return 0.0
 
 
 # === Commands ===
 
-## Starts the windup. Returns false if an attack is already in progress.
+## Starts the windup. Returns false if not ready (attacking, guarding, stunned).
 ## Call through Character.try_attack(), which pays the stamina cost first.
 func start_attack() -> bool:
 	if not is_ready():
 		return false
 	_current_attack = attack
-	_state = State.WINDUP
-	_time_left = attack.windup
+	_set_state(State.WINDUP, attack.windup)
 	attack_started.emit(attack)
 	return true
 
 
-## Aborts the attack without striking, e.g. when the character dies.
-func cancel() -> void:
-	_state = State.READY
-	_time_left = 0.0
+## Raises the guard. Only possible when ready; returns true if the guard is up.
+func start_guard() -> bool:
+	if _state == State.GUARD:
+		return true
+	if _state != State.READY:
+		return false
+	_set_state(State.GUARD)
+	return true
+
+
+func stop_guard() -> void:
+	if _state == State.GUARD:
+		_set_state(State.READY)
+
+
+## Interrupts whatever the character is doing (attack, guard) for duration.
+func stun(duration: float) -> void:
 	_current_attack = null
+	if duration > 0.0:
+		_set_state(State.STUNNED, duration)
+	else:
+		_set_state(State.READY)
+
+
+## Aborts everything without striking, e.g. when the character dies.
+func cancel() -> void:
+	_current_attack = null
+	_set_state(State.READY)
 
 
 # === Per-frame update (called by Character) ===
 
 func tick(delta: float) -> void:
-	if _state == State.READY:
+	if _state == State.READY or _state == State.GUARD:
 		return
 	_time_left -= delta
 	if _time_left > 0.0:
 		return
 	match _state:
 		State.WINDUP:
-			_strike()
-			_state = State.RECOVERY
+			var was_blocked := _strike()
+			var extra := _current_attack.blocked_recovery if was_blocked else 0.0
 			# Carry over the overshoot so timing does not drift with frame rate.
-			_time_left += _current_attack.recovery
+			_set_state(State.RECOVERY, _current_attack.recovery + extra, true)
 		State.RECOVERY:
 			var finished := _current_attack
 			cancel()
 			attack_finished.emit(finished)
+		State.STUNNED:
+			_set_state(State.READY)
 
 
-# === Pure math (unit-tested) ===
+# === Hit rules (pure, unit-tested) ===
+
+## Decides what a hit does to a defender. No side effects: Character applies
+## the returned outcome. All guard, guard break and knockback rules live here.
+static func resolve_hit(hit: HitData, is_guarding: bool, facing: Vector2,
+		stamina_left: float, stats: CharacterStats) -> HitOutcome:
+	var outcome := HitOutcome.new()
+	outcome.stamina_max_damage = hit.stamina_max_damage
+	var push := hit.direction * hit.knockback * stats.knockback_multiplier
+
+	# The attacker stands opposite to the direction the hit travels in.
+	var from_front := is_in_arc(Vector2.ZERO, facing, -hit.direction, stats.guard_arc)
+	if not is_guarding or not from_front:
+		outcome.result = HitOutcome.Result.HIT
+		outcome.health_damage = hit.damage
+		outcome.knockback = push
+	elif stamina_left >= hit.block_stamina_damage:
+		outcome.result = HitOutcome.Result.BLOCKED
+		outcome.stamina_damage = hit.block_stamina_damage
+		outcome.knockback = push * stats.guard_knockback_multiplier
+	else:
+		outcome.result = HitOutcome.Result.GUARD_BROKEN
+		outcome.stamina_damage = stamina_left
+		outcome.knockback = push
+		outcome.stun = hit.guard_break_stun
+	return outcome
+
 
 ## True if point lies within the sector of width arc centered on facing.
 ## Distance is not checked here: the physics query already limits it.
@@ -118,19 +187,27 @@ static func is_in_arc(origin: Vector2, facing: Vector2, point: Vector2, arc: flo
 
 # === Private ===
 
-func _get_progress(duration: float) -> float:
-	if duration <= 0.0:
-		return 1.0
-	return clampf(1.0 - _time_left / duration, 0.0, 1.0)
+## Enters a state. duration is used by timed states (windup, recovery, stun).
+## carry_over adds the duration to the time left instead of replacing it.
+func _set_state(state: State, duration: float = 0.0, carry_over: bool = false) -> void:
+	_state = state
+	_state_duration = duration
+	_time_left = _time_left + duration if carry_over else duration
 
 
-func _strike() -> void:
+## Hits every target in the sector. Returns true if any of them blocked.
+func _strike() -> bool:
 	var targets := _find_targets()
 	var origin := _character.global_position
+	var was_blocked := false
 	for target: Character in targets:
 		var direction := origin.direction_to(target.global_position)
-		target.receive_hit(HitData.from_attack(_current_attack, _character, direction))
+		var outcome := target.receive_hit(
+				HitData.from_attack(_current_attack, _character, direction))
+		if outcome != null and outcome.result == HitOutcome.Result.BLOCKED:
+			was_blocked = true
 	attack_struck.emit(_current_attack, targets)
+	return was_blocked
 
 
 func _find_targets() -> Array[Character]:

@@ -11,6 +11,9 @@ extends Resource
 @export_range(0.0, 500.0, 1.0) var damage: float = 25.0
 ## Target's max stamina lost for the rest of the fight on every hit, blocked or not.
 @export_range(0.0, 500.0, 0.5) var stamina_max_damage: float = 2.0
+## Speed the hit pushes the target with. Scaled by the target's knockback
+## multipliers (body, guard).
+@export_range(0.0, 2000.0, 5.0, "suffix:px/s") var knockback: float = 250.0
 ## Distance from the attacker's center within which targets can be hit.
 @export_range(0.0, 500.0, 1.0, "suffix:px") var reach: float = 40.0
 ## Full width of the hit sector in front of the attacker.

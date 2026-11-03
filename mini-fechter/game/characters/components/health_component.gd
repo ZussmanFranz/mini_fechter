@@ -33,11 +33,13 @@ func is_alive() -> bool:
 
 
 ## Applies a hit. Returns how much health was actually taken.
+## amount overrides hit.damage when given (>= 0): the hit outcome decides the
+## final number, the hit itself stays as context for listeners.
 ## Hits on a dead character are ignored.
-func take_damage(hit: HitData) -> float:
+func take_damage(hit: HitData, amount: float = -1.0) -> float:
 	if _is_dead:
 		return 0.0
-	var taken := pool.drain(hit.damage)
+	var taken := pool.drain(amount if amount >= 0.0 else hit.damage)
 	if taken > 0.0:
 		damaged.emit(hit, taken)
 	# Checked here, not through pool.depleted, so `died` comes after `damaged`.

@@ -14,6 +14,8 @@ var stamina_max_damage: float = 0.0
 var block_stamina_damage: float = 0.0
 ## Target's stun if the hit breaks their guard.
 var guard_break_stun: float = 0.0
+## Speed the hit pushes the target with, before the target's multipliers.
+var knockback: float = 0.0
 ## Who dealt the hit. Null for hits without an attacker (environment, debug).
 var source: Character = null
 ## Normalized direction the hit travels in, from attacker to target.
@@ -34,4 +36,5 @@ static func from_attack(attack: AttackData, hit_source: Character,
 	hit.stamina_max_damage = attack.stamina_max_damage
 	hit.block_stamina_damage = attack.block_stamina_damage
 	hit.guard_break_stun = attack.guard_break_stun
+	hit.knockback = attack.knockback
 	return hit
