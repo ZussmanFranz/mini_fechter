@@ -129,7 +129,7 @@ func _strike() -> void:
 	var origin := _character.global_position
 	for target: Character in targets:
 		var direction := origin.direction_to(target.global_position)
-		target.receive_hit(HitData.new(_current_attack.damage, _character, direction))
+		target.receive_hit(HitData.from_attack(_current_attack, _character, direction))
 	attack_struck.emit(_current_attack, targets)
 
 

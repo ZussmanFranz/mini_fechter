@@ -80,3 +80,35 @@ func test_recovers_only_past_threshold() -> void:
 	assert_true(_stamina.is_exhausted())
 	_stamina.tick(1.0)  # 30 of 100: past 25 %
 	assert_false(_stamina.is_exhausted())
+
+
+# === Drain ===
+
+func test_drain_takes_only_what_is_left() -> void:
+	_stamina.try_spend(90.0)
+	var taken := _stamina.drain(25.0)
+	assert_almost_eq(taken, 10.0, TOLERANCE)
+	assert_true(_stamina.pool.is_empty())
+
+
+func test_drain_pauses_regeneration() -> void:
+	_stamina.try_spend(50.0)
+	_stamina.tick(1.0)  # delay over
+	_stamina.drain(10.0)
+	_stamina.tick(0.5)  # delay restarted
+	assert_almost_eq(_stamina.pool.get_current(), 40.0, TOLERANCE)
+
+
+func test_zero_drain_still_pauses_regeneration() -> void:
+	_stamina.try_spend(50.0)
+	_stamina.tick(1.0)
+	_stamina.drain(0.0)
+	_stamina.tick(0.5)
+	assert_almost_eq(_stamina.pool.get_current(), 50.0, TOLERANCE)
+
+
+func test_drain_to_zero_exhausts() -> void:
+	watch_signals(_stamina)
+	_stamina.drain(150.0)
+	assert_true(_stamina.is_exhausted())
+	assert_signal_emit_count(_stamina, "exhausted", 1)
