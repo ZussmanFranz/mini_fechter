@@ -106,3 +106,54 @@ func test_point_behind_is_not_in_arc() -> void:
 func test_overlapping_point_counts_as_in_arc() -> void:
 	assert_true(CombatComponent.is_in_arc(
 			Vector2.ZERO, Vector2.RIGHT, Vector2.ZERO, deg_to_rad(10.0)))
+
+
+# === Guard ===
+
+func test_guard_rises_when_ready() -> void:
+	assert_true(_combat.start_guard())
+	assert_true(_combat.is_guarding())
+
+
+func test_cannot_attack_while_guarding() -> void:
+	_combat.start_guard()
+	assert_false(_combat.is_ready())
+	assert_false(_combat.start_attack())
+
+
+func test_cannot_guard_during_attack() -> void:
+	_combat.start_attack()
+	assert_false(_combat.start_guard())
+	assert_false(_combat.is_guarding())
+
+
+func test_stop_guard_returns_to_ready() -> void:
+	_combat.start_guard()
+	_combat.stop_guard()
+	assert_true(_combat.is_ready())
+
+
+# === Stun ===
+
+func test_stun_interrupts_attack_without_strike() -> void:
+	_combat.start_attack()
+	watch_signals(_combat)
+	_combat.stun(0.8)
+	_combat.tick(0.5)
+	assert_true(_combat.is_stunned())
+	assert_signal_not_emitted(_combat, "attack_struck")
+
+
+func test_stun_drops_guard() -> void:
+	_combat.start_guard()
+	_combat.stun(0.8)
+	assert_false(_combat.is_guarding())
+	assert_false(_combat.start_guard())
+
+
+func test_stun_ends_after_duration() -> void:
+	_combat.stun(0.8)
+	_combat.tick(0.4)
+	assert_almost_eq(_combat.get_state_progress(), 0.5, TOLERANCE)
+	_combat.tick(0.5)
+	assert_true(_combat.is_ready())

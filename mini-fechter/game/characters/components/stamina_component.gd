@@ -49,9 +49,25 @@ func is_exhausted() -> bool:
 func try_spend(cost: float) -> bool:
 	if not pool.try_spend(cost):
 		return false
-	if cost > 0.0 and _character.stats != null:
-		_regen_delay_left = _character.stats.stamina_regen_delay
+	if cost > 0.0:
+		pause_regen()
 	return true
+
+
+## Takes as much as there is, up to amount. Returns how much was taken.
+## For exertion that happens whether or not stamina is left (holding a guard,
+## a broken guard). Always pauses regeneration, even for amount 0, so a guard
+## with zero drain still blocks regeneration.
+func drain(amount: float) -> float:
+	var taken := pool.drain(amount)
+	pause_regen()
+	return taken
+
+
+## Restarts the pause before regeneration.
+func pause_regen() -> void:
+	if _character != null and _character.stats != null:
+		_regen_delay_left = _character.stats.stamina_regen_delay
 
 
 ## Lowers max stamina for the rest of the fight (the grey zone).

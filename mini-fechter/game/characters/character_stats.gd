@@ -19,6 +19,8 @@ extends Resource
 ## Maximum turning speed of the facing direction. Stored in radians per second,
 ## shown in degrees in the inspector. TAU = 360°/s, a half turn takes 0.5 s.
 @export_range(0.0, 1440.0, 1.0, "radians_as_degrees", "suffix:°/s") var turn_speed: float = TAU
+## How easily hits push the character around. 1 = normal, 0.5 = heavy, 0 = immovable.
+@export_range(0.0, 3.0, 0.05) var knockback_multiplier: float = 1.0
 
 @export_group("Perception")
 ## How far the character can see. Walls still block the view inside this range.
@@ -38,3 +40,14 @@ extends Resource
 ## Share of base max stamina to regain before exhaustion ends. Keeps the
 ## character from flickering between exhausted and not near zero.
 @export_range(0.0, 1.0, 0.01) var exhaustion_recovery: float = 0.25
+
+@export_group("Guard")
+## Width of the sector in front of the character that the guard covers.
+## Hits from outside it (sides, back) cannot be blocked.
+@export_range(0.0, 360.0, 1.0, "radians_as_degrees", "suffix:°") var guard_arc: float = TAU / 3.0
+## Stamina burnt per second while the guard is up. Regeneration is paused meanwhile.
+@export_range(0.0, 100.0, 0.5, "suffix:/s") var guard_stamina_drain: float = 5.0
+## Movement speed multiplier while the guard is up.
+@export_range(0.0, 1.0, 0.05) var guard_move_multiplier: float = 0.5
+## Share of a blocked hit's knockback that still pushes the character.
+@export_range(0.0, 1.0, 0.05) var guard_knockback_multiplier: float = 0.4

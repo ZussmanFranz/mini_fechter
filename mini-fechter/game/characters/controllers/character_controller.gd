@@ -60,6 +60,7 @@ func _on_teardown() -> void:
 ## Clears everything this controller asked the components to do,
 ## so the character does not keep walking after losing control.
 func _release_intent() -> void:
+	character.set_guarding(false)
 	var locomotion := character.locomotion
 	if locomotion != null:
 		locomotion.stop()

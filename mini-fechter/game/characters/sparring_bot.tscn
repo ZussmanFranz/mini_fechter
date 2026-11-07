@@ -1,0 +1,27 @@
+[gd_scene format=3 uid="uid://cg0wqybryvvx5"]
+
+[ext_resource type="PackedScene" uid="uid://b6wy08awf1a7d" path="res://game/characters/character.tscn" id="1_5vi31"]
+[ext_resource type="Script" uid="uid://rscchnajlnvi" path="res://game/characters/components/navigation_component.gd" id="2_144fn"]
+[ext_resource type="Script" uid="uid://x05tf1k4hxx0" path="res://game/characters/controllers/sparring_controller.gd" id="3_0jtdc"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_bl8nx"]
+resource_local_to_scene = true
+radius = 300.0
+
+[node name="Sparring Bot" unique_id=1529981121 node_paths=PackedStringArray("initial_controller", "navigation") instance=ExtResource("1_5vi31")]
+initial_controller = NodePath("SparringController")
+navigation = NodePath("NavigationComponent")
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="." index="0" unique_id=1420044267]
+
+[node name="NavigationComponent" type="Node" parent="." index="1" unique_id=339315555 node_paths=PackedStringArray("agent")]
+script = ExtResource("2_144fn")
+agent = NodePath("../NavigationAgent2D")
+metadata/_custom_type_script = "uid://rscchnajlnvi"
+
+[node name="SparringController" type="Node" parent="." index="5" unique_id=1555710347]
+script = ExtResource("3_0jtdc")
+metadata/_custom_type_script = "uid://x05tf1k4hxx0"
+
+[node name="CollisionShape2D" parent="SightArea" index="0"]
+shape = SubResource("CircleShape2D_bl8nx")
