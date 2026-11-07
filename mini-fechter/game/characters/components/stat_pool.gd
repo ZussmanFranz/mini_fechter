@@ -16,7 +16,7 @@ signal changed
 signal depleted
 
 ## Values below this count as zero.
-const SNAP_EPSILON := 0.001
+const SNAP_EPSILON := 0.0001
 
 var _base_max: float = 0.0
 var _max_penalty: float = 0.0

@@ -21,7 +21,7 @@ script = ExtResource("2_gxngl")
 agent = NodePath("../NavigationAgent2D")
 metadata/_custom_type_script = "uid://rscchnajlnvi"
 
-[node name="AIController" type="Node" parent="." index="4" unique_id=139838289]
+[node name="AIController" type="Node" parent="." index="5" unique_id=139838289]
 script = ExtResource("2_b035k")
 metadata/_custom_type_script = "uid://5fxiskl2mfmv"
 
