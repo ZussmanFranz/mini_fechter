@@ -75,11 +75,11 @@ position = Vector2(87, 113)
 [node name="DebugOverlay" parent="." unique_id=1116846113 instance=ExtResource("5_debug")]
 
 [node name="Sparring Bot" parent="." unique_id=835958913 instance=ExtResource("7_1fw7v")]
-position = Vector2(139, 351)
+position = Vector2(127, 508)
 team_id = 2
 
 [node name="Sparring Bot2" parent="." unique_id=999502002 instance=ExtResource("7_1fw7v")]
-position = Vector2(254, 356)
+position = Vector2(565, 436)
 team_id = 3
 
 [node name="SparringController" parent="Sparring Bot2" index="5" unique_id=1555710347]

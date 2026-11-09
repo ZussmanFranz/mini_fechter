@@ -25,8 +25,5 @@ metadata/_custom_type_script = "uid://rscchnajlnvi"
 script = ExtResource("2_b035k")
 metadata/_custom_type_script = "uid://5fxiskl2mfmv"
 
-[node name="CombatComponent" parent="." index="9" unique_id=1539770145]
-target_mask = null
-
 [node name="CollisionShape2D" parent="SightArea" index="0"]
 shape = SubResource("CircleShape2D_b035k")

@@ -1,7 +1,9 @@
 extends GutTest
 ## Tests for PerceptionComponent: sight range, walls blocking the view,
-## spotted/lost signals. Area overlaps and ray casts need a physics space, so
-## real characters are added to the tree and a few physics frames are awaited.
+## spotted/lost/forgotten signals, memory. Area overlaps and ray casts need a
+## physics space, so real characters are added to the tree and a few physics
+## frames are awaited. Characters scan every frame here (scan_interval = 0),
+## so results do not depend on the random scan offset.
 
 const CharacterScene := preload("res://game/characters/character.tscn")
 ## Default CharacterStats.sight_range is 300 px.
@@ -51,13 +53,65 @@ func test_emits_spotted_once_and_lost_on_death() -> void:
 	assert_false(_observer.perception.can_see(_other))
 
 
+func test_emits_forgotten_on_death() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	watch_signals(_observer.perception)
+	_other.receive_hit(HitData.new(99999.0))
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_signal_emitted_with_parameters(_observer.perception, "character_forgotten", [_other])
+	assert_false(_observer.perception.is_known(_other))
+
+
+# === Memory ===
+
+func test_remembers_character_that_left_sight() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_false(_observer.perception.can_see(_other))
+	assert_true(_observer.perception.is_known(_other))
+	assert_true(_observer.perception.get_known_characters().has(_other))
+
+
+func test_remembers_last_known_position_not_current_one() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_eq(_observer.perception.get_last_known_position(_other), NEAR)
+
+
+func test_forgets_after_memory_runs_out() -> void:
+	_use_short_memory(0.1)
+	await wait_physics_frames(PHYSICS_FRAMES)
+	watch_signals(_observer.perception)
+	_other.global_position = FAR
+	await wait_seconds(0.3)
+	assert_false(_observer.perception.is_known(_other))
+	assert_signal_emitted_with_parameters(_observer.perception, "character_forgotten", [_other])
+
+
+func test_unknown_character_has_no_position() -> void:
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_eq(_observer.perception.get_last_known_position(_other), Vector2.INF)
+	assert_eq(_observer.perception.get_time_since_seen(_other), INF)
+
+
 # === Helpers ===
 
 func _spawn(at: Vector2) -> Character:
 	var character: Character = CharacterScene.instantiate()
 	character.position = at
+	# Before add_child: setup() picks the first scan offset from it.
+	character.perception.scan_interval = 0.0
 	add_child_autofree(character)
 	return character
+
+
+## Gives the observer its own stats copy, so the shared .tres stays untouched.
+func _use_short_memory(seconds: float) -> void:
+	_observer.stats = _observer.stats.duplicate()
+	_observer.stats.sight_memory = seconds
 
 
 func _spawn_wall(at: Vector2) -> void:
