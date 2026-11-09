@@ -149,9 +149,13 @@ func tick(delta: float) -> void:
 
 func _scan() -> void:
 	var seen: Array[Character] = []
+	var center := get_sight_center()
+	var radius := get_sight_radius()
 	for body in sight_area.get_overlapping_bodies():
 		var other := body as Character
 		if other == null or other == _character or not other.is_alive():
+			continue
+		if center.distance_squared_to(other.global_position) > radius * radius:
 			continue
 		if _has_line_of_sight(other):
 			seen.append(other)
