@@ -2,10 +2,15 @@
 
 ## 1. Core principles
 
-1. **Logic never touches visuals.** Gameplay code emits signals; visual nodes listen
-   and react. A character must work with its visual node removed.
+1. **Logic never touches visuals.** Visuals read continuous state (position, facing,
+   attack progress, guard) themselves every frame and receive one-off events (hit,
+   strike, death) through signals. Gameplay code never calls into visuals.
+   A character must work with its visual nodes removed.
 2. **Call down, signal up.** A parent may call methods on its children. A child
-   never reaches up to its parent or siblings; it emits a signal instead.
+   gets its parent through `setup()` and may read its state, but reports back with
+   signals instead of driving it. The one exception is a controller: deciding
+   what the character does (`try_attack()`, `set_guarding()`) is its job.
+   Siblings never call each other.
 3. **GOAP core is scene-independent.** Everything in `res://core/goap/` extends
    `RefCounted` or `Resource`, never `Node`, and never references game classes.
    It must be testable without running a scene.
@@ -30,7 +35,7 @@
 | Signals | `snake_case`, **past tense** | `died`, `hit_taken`, `morale_changed` |
 | Boolean variables | question form | `is_alive`, `has_weapon`, `can_see_enemy` |
 | Input actions | `snake_case` | `move_left`, `tactical_pause` |
-| Sygnal handlers | `_on_<emitter>_<signal>` | `_on_health_died` |
+| Signal handlers | `_on_<emitter>_<signal>` | `_on_health_died` |
 
 The file name matches the class name: `class_name GoapPlanner` lives in `goap_planner.gd`.
 
@@ -82,11 +87,11 @@ var _state: State = State.ALIVE        # 10. private variables
 @onready var _timer: Timer = $RegenTimer   # 11. @onready variables
 
 
-func _init() -> void:                  # 12. built-in virtual methods
-	pass                               #      (_init, 
-									   #       _enter_tree,
-									   #       _ready, _process,
-									   #       _physics_process, ...)
+# 12. built-in virtual methods: _init, _enter_tree, _ready, _process,
+#     _physics_process, ...
+func _init() -> void:
+	pass
+
 
 func _ready() -> void:
 	current_health = max_health
@@ -109,7 +114,6 @@ func _die() -> void:                   # 14. private methods
 - Use `and`, `or`, `not` instead of `&&`, `||`, `!`.
 - Trailing commas in multi-line arrays and dictionaries.
 - Prefer `:=` when the type is obvious from the right side; write the type explicitly otherwise.
-- Group related members with section headers: `# === Section name ===`.
 
 ```gdscript
 var speed := 120.0                       # obvious
@@ -117,6 +121,8 @@ var target: Character = _pick_target()   # not obvious, write it out
 ```
 
 - Always annotate function parameters and return types, including `-> void`.
+- Group related members with section headers: `# === Section name ===`.
+  Never use dash lines like `# --- Section ---------`.
 
 ---
 
@@ -138,23 +144,45 @@ Use typed collections where possible: `Array[GoapAction]`, `Dictionary[StringNam
 - Reference child nodes through `@onready var` or `%UniqueName`, never with long
   hardcoded paths like `$"../../Foo/Bar"`.
 - Never use `get_parent()` for gameplay logic. Inject dependencies through
-  `@export` or an `setup()` method called by the parent.
-- Components are child `Node`s of `Character` and communicate through signals.
+  `@export` or a `setup()` method called by the parent.
+- Components are child `Node`s of `Character`. They never call each other:
+  `Character` sets them up, ticks them every physics frame in a fixed order and
+  coordinates them. Components report back through signals.
+- Actions that involve several components are `Character` methods
+  (`try_attack()`, `set_guarding()`, `receive_hit()`), so the player and the AI
+  go through the same rules.
+- Rules that decide an outcome are pure functions, separate from the code that
+  applies it (e.g. `CombatComponent.resolve_hit()` decides, `Character.receive_hit()`
+  applies). Pure functions are unit-tested without a scene.
 - Use groups for broad queries (`"characters"`, `"cover_points"`, `"spawn_points"`).
   Group names are `snake_case` and listed in `game/groups.gd` as constants.
 
 ### Character composition
 
 ```
-Character (CharacterBody2D)
-├── Health           (HealthComponent)
-├── Morale           (MoraleComponent)
-├── Combat           (CombatComponent)
-├── Locomotion       (LocomotionComponent)
-├── Perception       (PerceptionComponent)
-├── Controller       (PlayerController | AIController)
-└── CharacterVisual  (Node2D, visuals only)
+Character (CharacterBody2D)        ← root: stats, team, facing, coordination
+├── CollisionShape2D
+├── HealthComponent
+├── StaminaComponent
+├── CombatComponent                ← attacks, guard, stun, hit rules
+├── LocomotionComponent            ← the only code that moves the body
+├── NavigationComponent            ← optional (AI): path to a point
+│   └── uses NavigationAgent2D     ← direct child of the root
+├── PerceptionComponent            ← who is seen and remembered
+│   └── uses SightArea (Area2D)    ← direct child of the root
+├── Controller                     ← PlayerController | AIController | debug controllers
+├── PlaceholderCharacterVisual     ← visuals only
+└── CharacterBars                  ← visuals only
 ```
+
+Controllers only express intent ("move there", "look there", "hold guard",
+"attack"); they never move the body or change components directly.
+
+**AI knows only what it perceives.** AI controllers, GOAP sensors and actions
+learn about other characters through `PerceptionComponent` (seen or remembered)
+and, later, through orders. They never search `GameState` or the scene tree for
+characters: that would let them see through walls. `GameState` is for game
+rules (teams, win conditions), and debug tools may use it freely.
 
 ---
 
@@ -190,6 +218,9 @@ or a static function instead?
 - `.tres` files live in `res://data/<type>/`, e.g. `data/traits/coward.tres`.
 - Resources shared between instances are **read-only at runtime**. If a character
   needs a mutable copy, call `duplicate()`.
+- Resources hold **base** values. Temporary effects (wounds, morale, traits) are
+  applied on top of them at runtime, never written back.
+- Naming in attack data: `*_damage` affects the target, `*_cost` is paid by the attacker.
 
 ---
 
@@ -219,6 +250,8 @@ or a static function instead?
 
 - Debug-only code goes into `res://debug/` and is toggled at runtime,
   never commented out.
+- Visual debug info goes into the debug overlay (F3): a `DebugLayer` subclass saved
+  in `res://debug/layers/` gets its own checkbox automatically.
 - Use `push_warning()` / `push_error()` for problems, `print()` only for temporary output.
 - Every AI agent must be inspectable through the GOAP debug overlay
   (current goal, plan, action, key facts).

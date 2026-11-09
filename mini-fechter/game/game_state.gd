@@ -36,7 +36,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		set_tactical_pause(not is_tactical_paused)
 
 
-# --- Match flow ---------------------------------------------------------------
+# === Match flow ===
 
 func start_match() -> void:
 	# TODO: validate that at least two teams are registered.
@@ -72,7 +72,10 @@ func get_team(team_id: int) -> Array:
 
 
 func get_team_ids() -> Array[int]:
-	return _teams.keys()
+	# keys() gives a plain Array; assign() converts it to the typed return value.
+	var ids: Array[int] = []
+	ids.assign(_teams.keys())
+	return ids
 
 
 func are_enemies(team_a: int, team_b: int) -> bool:
