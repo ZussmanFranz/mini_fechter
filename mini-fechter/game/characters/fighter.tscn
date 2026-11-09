@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://cxrbvfice4uab"]
+
+[ext_resource type="PackedScene" uid="uid://b6wy08awf1a7d" path="res://game/characters/character.tscn" id="1_n0i6n"]
+[ext_resource type="Script" uid="uid://5fxiskl2mfmv" path="res://game/characters/controllers/ai_controller.gd" id="2_b035k"]
+[ext_resource type="Script" uid="uid://rscchnajlnvi" path="res://game/characters/components/navigation_component.gd" id="2_gxngl"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_b035k"]
+resource_local_to_scene = true
+radius = 300.0
+
+[node name="Fighter" unique_id=1529981121 node_paths=PackedStringArray("initial_controller", "navigation") instance=ExtResource("1_n0i6n")]
+initial_controller = NodePath("AIController")
+navigation = NodePath("NavigationComponent")
+
+[node name="NavigationAgent2D" type="NavigationAgent2D" parent="." index="0" unique_id=946906301]
+avoidance_enabled = true
+radius = 20.0
+
+[node name="NavigationComponent" type="Node" parent="." index="1" unique_id=861785633 node_paths=PackedStringArray("agent")]
+script = ExtResource("2_gxngl")
+agent = NodePath("../NavigationAgent2D")
+metadata/_custom_type_script = "uid://rscchnajlnvi"
+
+[node name="AIController" type="Node" parent="." index="5" unique_id=139838289]
+script = ExtResource("2_b035k")
+metadata/_custom_type_script = "uid://5fxiskl2mfmv"
+
+[node name="CollisionShape2D" parent="SightArea" index="0"]
+shape = SubResource("CircleShape2D_b035k")

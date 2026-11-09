@@ -1,0 +1,75 @@
+[gd_scene format=3 uid="uid://b6wy08awf1a7d"]
+
+[ext_resource type="Script" uid="uid://778mdjpn5iih" path="res://game/characters/character.gd" id="1_bwt3b"]
+[ext_resource type="Resource" uid="uid://boytx6a2y3i43" path="res://data/characters/default_stats.tres" id="2_ygg2l"]
+[ext_resource type="Script" uid="uid://btbt4354jyti4" path="res://visuals/characters/character_bars.gd" id="3_7pd6n"]
+[ext_resource type="Script" uid="uid://c1r681r82qrin" path="res://game/characters/components/locomotion_component.gd" id="4_8kqs7"]
+[ext_resource type="Script" uid="uid://dqgf8oklmoipv" path="res://visuals/characters/placeholder_character_visual.gd" id="4_pt0ta"]
+[ext_resource type="Script" uid="uid://1w6ilru7a2dr" path="res://game/characters/components/health_component.gd" id="5_psm8m"]
+[ext_resource type="Script" uid="uid://b2k6anck8qjvw" path="res://game/characters/components/stamina_component.gd" id="6_t0hok"]
+[ext_resource type="Script" uid="uid://phyqeua7exqv" path="res://game/characters/components/combat_component.gd" id="7_gbgld"]
+[ext_resource type="Resource" uid="uid://bpqgstk8gkpua" path="res://data/attacks/basic_melee.tres" id="8_7pd6n"]
+[ext_resource type="Script" uid="uid://cpnniak3lx3k2" path="res://game/characters/components/perception_component.gd" id="9_percep"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_135rp"]
+radius = 16.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_sight"]
+resource_local_to_scene = true
+radius = 300.0
+
+[node name="Character" type="CharacterBody2D" unique_id=1529981121 node_paths=PackedStringArray("health", "stamina", "combat", "locomotion", "perception")]
+collision_layer = 2
+collision_mask = 3
+motion_mode = 1
+script = ExtResource("1_bwt3b")
+stats = ExtResource("2_ygg2l")
+health = NodePath("HealthComponent")
+stamina = NodePath("StaminaComponent")
+combat = NodePath("CombatComponent")
+locomotion = NodePath("LocomotionComponent")
+perception = NodePath("PerceptionComponent")
+metadata/_custom_type_script = "uid://778mdjpn5iih"
+
+[node name="CharacterBars" type="Node2D" parent="." unique_id=1929440433 node_paths=PackedStringArray("character")]
+script = ExtResource("3_7pd6n")
+character = NodePath("..")
+metadata/_custom_type_script = "uid://btbt4354jyti4"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1181484725]
+shape = SubResource("CircleShape2D_135rp")
+
+[node name="PlaceholderCharacterVisual" type="Node2D" parent="." unique_id=949124773 node_paths=PackedStringArray("character")]
+script = ExtResource("4_pt0ta")
+character = NodePath("..")
+metadata/_custom_type_script = "uid://dqgf8oklmoipv"
+
+[node name="LocomotionComponent" type="Node" parent="." unique_id=497823569]
+script = ExtResource("4_8kqs7")
+metadata/_custom_type_script = "uid://c1r681r82qrin"
+
+[node name="HealthComponent" type="Node" parent="." unique_id=728556525]
+script = ExtResource("5_psm8m")
+metadata/_custom_type_script = "uid://1w6ilru7a2dr"
+
+[node name="StaminaComponent" type="Node" parent="." unique_id=2008222703]
+script = ExtResource("6_t0hok")
+metadata/_custom_type_script = "uid://b2k6anck8qjvw"
+
+[node name="CombatComponent" type="Node" parent="." unique_id=1539770145]
+script = ExtResource("7_gbgld")
+attack = ExtResource("8_7pd6n")
+metadata/_custom_type_script = "uid://phyqeua7exqv"
+
+[node name="PerceptionComponent" type="Node" parent="." unique_id=182600692 node_paths=PackedStringArray("sight_area")]
+script = ExtResource("9_percep")
+sight_area = NodePath("../SightArea")
+scan_interval = 0.25
+
+[node name="SightArea" type="Area2D" parent="." unique_id=380837001]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SightArea" unique_id=248485284]
+shape = SubResource("CircleShape2D_sight")

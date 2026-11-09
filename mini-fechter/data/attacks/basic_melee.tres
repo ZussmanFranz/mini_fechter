@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="AttackData" format=3 uid="uid://bpqgstk8gkpua"]
+
+[ext_resource type="Script" uid="uid://cqvaxk4h0mkp0" path="res://game/characters/combat/attack_data.gd" id="1_snn5u"]
+
+[resource]
+script = ExtResource("1_snn5u")
+damage = 30.0
+stamina_max_damage = 10.0
+metadata/_custom_type_script = "uid://cqvaxk4h0mkp0"

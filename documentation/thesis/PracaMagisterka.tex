@@ -1,0 +1,61 @@
+% !TEX program = lualatex
+% Wczytanie szablonu
+\documentclass[nostrict]{Szablon}
+
+% Definicja dokumentu
+\usepackage[unicode=true]{hyperref}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{tabularx}
+\usepackage{pdfpages} % Do dodania strony tytułowej z MojaPG
+
+% Naprawa formatowania daty dostępu w bibliografii (biblatex)
+\DeclareFieldFormat{urldate}{\mkbibparens{dostęp: #1}}
+
+% Naprawa podpisów rysunków i tabel (usunięcie dwukropka na rzecz kropki, dodanie skrótów)
+\usepackage{caption}
+\captionsetup[figure]{name=Rys., labelsep=period}
+\captionsetup[table]{name=Tab., labelsep=period}
+
+% Zmiana nazw dla pakietu algorithm na język polski
+\makeatletter
+\renewcommand{\ALG@name}{Algorytm}
+\renewcommand{\listalgorithmname}{Wykaz algorytmów}
+\makeatother
+
+\newcommand\PDFtitle{Implementacja algorytmu Goal Oriented Action Planning}
+\newcommand\PDFauthors{Yauheni Pyryeu, Matsvei Kasparovich}
+\hypersetup{
+  pdftitle={\PDFtitle},
+  pdfauthor={\PDFauthors},
+}
+
+% Zmiana czcionki dla symulacji maszynopisu (verbatim)
+\makeatletter
+\renewcommand{\verbatim@font}{\ttfamily\small}
+\makeatother
+
+% Część właściwa pracy
+\begin{document}
+
+\includepdf[pages=1,pagecommand={}]{StronaTytulowa.pdf}
+% \begin{titlepage}
+%     \centering
+%     \vspace*{5cm}
+%     {\huge\bfseries[MIEJSCE NA STRONĘ TYTUŁOWĄ Z MojaPG]\par}
+%     \vspace{2cm}
+%     {\Large\itshape Aby wstawić właściwą stronę tytułową, odkomentuj linię z \texttt{includepdf} w pliku głównym.\par}
+% \end{titlepage}
+
+\include{chapters/0a_streszczenie}
+\include{chapters/0b_spis_tresci}
+\include{chapters/0c_wykaz_skrotow}
+\include{chapters/1_wstep}
+\include{chapters/2_wprowadzenie}
+\include{chapters/3_przeglad_technologii}
+\include{chapters/4_analiza_wymagan}
+\include{chapters/5_projekt_systemu}
+\include{chapters/6_implementacja_testowanie}
+\include{chapters/7_badania_podsumowanie}
+\include{chapters/8_wykazy}
+\end{document}
