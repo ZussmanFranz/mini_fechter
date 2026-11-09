@@ -9,7 +9,7 @@
 [ext_resource type="Script" uid="uid://b2k6anck8qjvw" path="res://game/characters/components/stamina_component.gd" id="6_t0hok"]
 [ext_resource type="Script" uid="uid://phyqeua7exqv" path="res://game/characters/components/combat_component.gd" id="7_gbgld"]
 [ext_resource type="Resource" uid="uid://bpqgstk8gkpua" path="res://data/attacks/basic_melee.tres" id="8_7pd6n"]
-[ext_resource type="Script" path="res://game/characters/components/perception_component.gd" id="9_percep"]
+[ext_resource type="Script" uid="uid://cpnniak3lx3k2" path="res://game/characters/components/perception_component.gd" id="9_percep"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_135rp"]
 radius = 16.0
@@ -61,14 +61,15 @@ script = ExtResource("7_gbgld")
 attack = ExtResource("8_7pd6n")
 metadata/_custom_type_script = "uid://phyqeua7exqv"
 
-[node name="PerceptionComponent" type="Node" parent="." node_paths=PackedStringArray("sight_area")]
+[node name="PerceptionComponent" type="Node" parent="." unique_id=182600692 node_paths=PackedStringArray("sight_area")]
 script = ExtResource("9_percep")
 sight_area = NodePath("../SightArea")
+scan_interval = 0.25
 
-[node name="SightArea" type="Area2D" parent="."]
+[node name="SightArea" type="Area2D" parent="." unique_id=380837001]
 collision_layer = 0
 collision_mask = 2
 monitorable = false
 
-[node name="CollisionShape2D" type="CollisionShape2D" parent="SightArea"]
+[node name="CollisionShape2D" type="CollisionShape2D" parent="SightArea" unique_id=248485284]
 shape = SubResource("CircleShape2D_sight")

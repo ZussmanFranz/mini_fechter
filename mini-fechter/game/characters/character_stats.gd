@@ -25,6 +25,9 @@ extends Resource
 @export_group("Perception")
 ## How far the character can see. Walls still block the view inside this range.
 @export_range(0.0, 2000.0, 1.0, "suffix:px") var sight_range: float = 300.0
+## How long a character that left sight is still remembered, with its last
+## known position. 0 forgets at once.
+@export_range(0.0, 30.0, 0.1, "suffix:s") var sight_memory: float = 2.5
 
 @export_group("Health")
 ## Health at the start of a fight.
