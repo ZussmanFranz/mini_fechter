@@ -159,7 +159,7 @@ static func resolve_hit(hit: HitData, is_guarding: bool, facing: Vector2,
 	var push := hit.direction * hit.knockback * stats.knockback_multiplier
 
 	# The attacker stands opposite to the direction the hit travels in.
-	var from_front := is_in_arc(Vector2.ZERO, facing, -hit.direction, stats.guard_arc)
+	var from_front := is_in_guard_arc(facing, -hit.direction, stats.guard_arc)
 	if not is_guarding or not from_front:
 		outcome.result = HitOutcome.Result.HIT
 		outcome.health_damage = hit.damage
@@ -174,6 +174,13 @@ static func resolve_hit(hit: HitData, is_guarding: bool, facing: Vector2,
 		outcome.knockback = push
 		outcome.stun = hit.guard_break_stun
 	return outcome
+
+
+## Whether an attacker in direction to_attacker (seen from the defender) meets
+## a guard of width guard_arc held towards facing. The one rule for "the guard
+## covers this side", shared by hit resolution and the AI.
+static func is_in_guard_arc(facing: Vector2, to_attacker: Vector2, guard_arc: float) -> bool:
+	return is_in_arc(Vector2.ZERO, facing, to_attacker, guard_arc)
 
 
 ## True if point lies within the sector of width arc centered on facing.
