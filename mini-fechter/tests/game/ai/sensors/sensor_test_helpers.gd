@@ -3,11 +3,14 @@ extends RefCounted
 ## every frame, and an agent around the observer.
 
 const CharacterScene := preload("res://game/characters/character.tscn")
+## With navigation and an AIController (its agent has no goals in tests).
+const FighterScene := preload("res://game/characters/fighter.tscn")
 const PHYSICS_FRAMES := 3
 
 
-static func spawn(test: GutTest, at: Vector2, team_id: int) -> Character:
-	var character: Character = CharacterScene.instantiate()
+static func spawn(test: GutTest, at: Vector2, team_id: int,
+		scene: PackedScene = CharacterScene) -> Character:
+	var character: Character = scene.instantiate()
 	character.position = at
 	character.team_id = team_id
 	# Before add_child: setup() picks the first scan offset from it.
