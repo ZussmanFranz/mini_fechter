@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="AgentTuning" format=3 uid="uid://b4sind71nix47"]
+
+[ext_resource type="Script" uid="uid://dyjl3qgqwdhik" path="res://game/ai/agent_tuning.gd" id="1_n0aa8"]
+
+[resource]
+script = ExtResource("1_n0aa8")
+metadata/_custom_type_script = "uid://dyjl3qgqwdhik"
