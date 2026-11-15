@@ -45,3 +45,22 @@ extends Resource
 @export_range(0.0, 1.0, 0.01) var exhaustion_risk: float = 0.25
 ## Risk at which the IN_DANGER fact becomes true.
 @export_range(0.0, 1.0, 0.01) var danger_threshold: float = 0.6
+
+
+@export_group("Approach")
+## Farther than this many attack reaches, the agent walks straight at the target
+## and faces where it goes; closer, it picks its side and faces the target.
+@export_range(1.0, 10.0, 0.1) var approach_far_reaches: float = 2.0
+## Inside the target's guard arc, a target whose facing is within this angle of
+## me counts as facing me: I approach from the front instead of flanking.
+@export_range(0.0, 90.0, 1.0, "radians_as_degrees", "suffix:°") var facing_tolerance: float = deg_to_rad(20.0)
+## How far past the edge of the target's guard arc the flank point lies.
+## 15° with a 120° guard puts it 75° from where the target looks.
+@export_range(0.0, 90.0, 1.0, "radians_as_degrees", "suffix:°") var flank_margin: float = deg_to_rad(15.0)
+## Distance of the flank point from the target, in attack reaches. Below 1 so
+## the point is safely within reach.
+@export_range(0.1, 1.0, 0.05) var approach_stand_factor: float = 0.85
+## Seconds between recomputing where to go while the target moves.
+@export_range(0.05, 2.0, 0.05, "suffix:s") var repath_interval: float = 0.3
+## Cost of Approach per pixel to the target, on top of its base cost of 1.
+@export_range(0.0, 1.0, 0.001) var approach_cost_per_px: float = 0.01

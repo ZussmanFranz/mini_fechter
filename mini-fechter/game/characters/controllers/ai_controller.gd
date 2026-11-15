@@ -60,7 +60,10 @@ func _create_agent() -> GoapAgent:
 		CombatSensor.new(),
 		DangerSensor.new(),
 	])
-	# TODO: goals and actions of stage 4 are added here as they appear.
+	new_agent.actions.append_array([
+		ApproachAction.new(),
+	])
+	# TODO: goals and the other actions of stage 4 are added here as they appear.
 	return new_agent
 
 
