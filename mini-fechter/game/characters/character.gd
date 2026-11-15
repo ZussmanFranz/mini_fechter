@@ -117,6 +117,15 @@ func is_alive() -> bool:
 	return health == null or health.is_alive()
 
 
+## Whether a hit from attacker_position would meet this character's raised
+## guard. Stamina is not considered: a guard that meets a hit may still break.
+func can_block_from(attacker_position: Vector2) -> bool:
+	if combat == null or stats == null or not combat.is_guarding():
+		return false
+	return CombatComponent.is_in_guard_arc(
+			facing, attacker_position - global_position, stats.guard_arc)
+
+
 # === Actions ===
 # High-level actions coordinate several components, so the player and the AI
 # go through the same rules instead of each re-implementing them.
