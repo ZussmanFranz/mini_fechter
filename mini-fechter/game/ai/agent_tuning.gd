@@ -64,3 +64,47 @@ extends Resource
 @export_range(0.05, 2.0, 0.05, "suffix:s") var repath_interval: float = 0.3
 ## Cost of Approach per pixel to the target, on top of its base cost of 1.
 @export_range(0.0, 1.0, 0.001) var approach_cost_per_px: float = 0.01
+
+
+@export_group("Attack")
+## Cost of one swing.
+@export_range(0.0, 10.0, 0.05) var attack_cost: float = 1.0
+## Facing may differ from the direction to the target by this much and still swing.
+@export_range(0.0, 90.0, 1.0, "radians_as_degrees", "suffix:°") var aim_tolerance: float = deg_to_rad(20.0)
+## How long to wait for the turn before the swing before giving up.
+@export_range(0.05, 5.0, 0.05, "suffix:s") var aim_timeout: float = 0.5
+
+
+@export_group("Guard")
+## Cost of holding the guard.
+@export_range(0.0, 10.0, 0.05) var guard_cost: float = 1.0
+## Below this stamina the guard would break on the first blocked hit: do not raise it.
+@export_range(0.0, 500.0, 1.0) var guard_min_stamina: float = 25.0
+## How long to hold the guard before reconsidering the situation.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var guard_timeout: float = 4.0
+
+
+@export_group("Retreat")
+## How far back to step.
+@export_range(20.0, 500.0, 5.0, "suffix:px") var retreat_distance: float = 120.0
+## A retreat point must be this much farther from the nearest threat than now.
+@export_range(0.0, 500.0, 5.0, "suffix:px") var retreat_min_gain: float = 60.0
+## Longest allowed path as a multiple of the straight retreat distance.
+@export_range(1.0, 5.0, 0.05) var retreat_max_detour: float = 1.5
+## Deviations tried from the away direction, in both directions, in radians.
+@export var retreat_angles: Array[float] = [
+	deg_to_rad(30.0),
+	deg_to_rad(60.0),
+	deg_to_rad(90.0),
+]
+## Cost added per pixel of the retreat path.
+@export_range(0.0, 1.0, 0.001) var retreat_cost_per_px: float = 0.01
+## Fail if the retreat point is not reached in this long.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var retreat_timeout: float = 3.0
+
+
+@export_group("Goals")
+## How strong fear counts against risk in the Survive goal: fear × risk × this.
+@export_range(0.0, 10.0, 0.1) var survive_weight: float = 2.0
+## Priority of "do nothing". Lowest, so any actionable goal wins.
+@export_range(0.0, 1.0, 0.05) var idle_priority: float = 0.1

@@ -1,0 +1,56 @@
+extends GutTest
+## Tests for Kill / Survive / Idle goals: validity and priority.
+
+const Helpers := preload("res://tests/game/ai/sensors/sensor_test_helpers.gd")
+
+
+func test_kill_priority_is_aggression() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	Helpers.spawn(self, Vector2(30, 0), 1)
+	var agent := await _agent(me)
+	me.stats = me.stats.duplicate()
+	me.stats.aggression = 1.5
+	assert_eq(KillGoal.new().get_priority(agent), 1.5)
+
+
+func test_kill_invalid_without_target() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	var agent := Helpers.make_agent(me)
+	TargetSensor.new().sense(agent, WorldState.new())
+	assert_false(KillGoal.new().is_valid(agent))
+
+
+func test_survive_valid_only_when_in_danger() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	var agent := await _agent(me)
+	DangerSensor.new().sense(agent, agent.world_state)
+	var goal := SurviveGoal.new()
+	assert_eq(goal.is_valid(agent), agent.world_state.get_fact(Facts.IN_DANGER))
+
+
+func test_survive_priority_is_fear_times_risk_times_weight() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	var agent := await _agent(me)
+	me.stats = me.stats.duplicate()
+	me.stats.fear = 1.5
+	agent.blackboard.risk = 0.5
+	assert_eq(SurviveGoal.new().get_priority(agent), 1.5 * 0.5 * 2.0)
+
+
+func test_idle_is_always_valid_and_lowest_priority() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	var agent := Helpers.make_agent(me)
+	var goal := IdleGoal.new()
+	assert_true(goal.is_valid(agent))
+	assert_eq(goal.get_priority(agent), agent.tuning.idle_priority)
+	assert_eq(goal.get_desired_state(agent), {})
+
+
+# === Helpers ===
+
+func _agent(me: Character) -> GoapAgent:
+	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
+	var agent := Helpers.make_agent(me)
+	TargetSensor.new().sense(agent, agent.world_state)
+	DangerSensor.new().sense(agent, agent.world_state)
+	return agent
