@@ -77,6 +77,18 @@ func get_move_direction() -> Vector2:
 	return _move_direction
 
 
+## The point of the navigation mesh closest to world_position: where a
+## character can actually stand. Returns world_position unchanged while the
+## navigation map is not ready (no agent, or the first frames after start).
+func get_closest_point(world_position: Vector2) -> Vector2:
+	if agent == null:
+		return world_position
+	var map := agent.get_navigation_map()
+	if not map.is_valid() or NavigationServer2D.map_get_iteration_id(map) == 0:
+		return world_position
+	return NavigationServer2D.map_get_closest_point(map, world_position)
+
+
 # === Per-frame update (called by Character) ===
 
 func tick(_delta: float) -> void:

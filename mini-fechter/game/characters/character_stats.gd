@@ -54,3 +54,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var guard_move_multiplier: float = 0.5
 ## Share of a blocked hit's knockback that still pushes the character.
 @export_range(0.0, 1.0, 0.05) var guard_knockback_multiplier: float = 0.4
+
+@export_group("Behaviour")
+## How much this fighter wants to attack. Feeds the Kill goal's priority.
+@export_range(0.0, 3.0, 0.05) var aggression: float = 1.0
+## How much this fighter wants to stay safe. Feeds the Survive goal's priority.
+@export_range(0.0, 3.0, 0.05) var fear: float = 1.0
