@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/level/walkable_level.gd" id="1"]
+[ext_resource type="Resource" path="res://game/level/sandbox_streets.tres" id="2"]
+[ext_resource type="Script" path="res://game/level/start_zone.gd" id="3"]
+[ext_resource type="PackedScene" path="res://debug/debug_overlay.tscn" id="4"]
+
+[sub_resource type="Resource" id="StartZone_a"]
+script = ExtResource("3")
+spawn_points = PackedVector2Array(36, 36, 80, 36, 124, 36, 168, 36, 36, 80, 36, 124)
+facing = Vector2(1, 0)
+
+[sub_resource type="Resource" id="StartZone_b"]
+script = ExtResource("3")
+spawn_points = PackedVector2Array(468, 324, 424, 324, 380, 324, 336, 324, 468, 280, 468, 236)
+facing = Vector2(-1, 0)
+
+[node name="StreetSandbox" type="Node2D" node_paths=PackedStringArray("navigation_region")]
+script = ExtResource("1")
+street_graph = ExtResource("2")
+start_zones = Array[ExtResource("3")]([SubResource("StartZone_a"), SubResource("StartZone_b")])
+bounds = Rect2(0, 0, 504, 360)
+navigation_region = NodePath("NavigationRegion")
+building_footprints = Array[PackedVector2Array]([PackedVector2Array(72, 84, 132, 84, 132, 132, 72, 132), PackedVector2Array(228, 84, 288, 84, 288, 132, 228, 132), PackedVector2Array(360, 72, 432, 72, 432, 144, 360, 144), PackedVector2Array(72, 228, 132, 228, 132, 276, 72, 276), PackedVector2Array(228, 228, 288, 228, 288, 276, 228, 276), PackedVector2Array(360, 216, 432, 216, 432, 288, 360, 288)])
+
+[node name="NavigationRegion" type="NavigationRegion2D" parent="."]
+
+[node name="DebugOverlay" parent="." instance=ExtResource("4")]
