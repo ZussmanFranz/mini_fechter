@@ -3,8 +3,11 @@ class_name LevelGeometry
 extends RefCounted
 ## Placeholder town visuals: flat collision footprints, but buildings drawn as
 ## houses with a lifted pitched roof, facades, a drop shadow and a per-district
-## material. Visual only: collision, navigation obstacles and footprints stay
-## untouched.
+## material. Collision, navigation obstacles and footprints stay untouched.
+##
+## Houses and characters share one Y-sorted layer: a house is anchored at the
+## south edge of its footprint, so a character standing north of that line is
+## drawn behind the roof instead of on top of it.
 
 const WALL_THICKNESS := 24.0
 const GROUND_COLOR := Color("484c49")
@@ -17,6 +20,9 @@ const SHADOW_SHIFT := Vector2(11.0, 15.0)
 const EAVES := 1.0
 const MIN_RISE := 6.0
 const MAX_RISE := 26.0
+## Houses share this layer with a living character's visual, so the two Y-sort
+## against each other. Corpses stay at 0, under every house.
+const HOUSE_Z_INDEX := 1
 const GROUND_SHADER := preload("res://game/level/cobblestone.gdshader")
 
 # Terracotta, slate and thatch. Weights make tile the common roof.
@@ -25,6 +31,9 @@ static var ROOF_WEIGHTS: PackedFloat32Array = PackedFloat32Array([0.62, 0.22, 0.
 
 static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2Array],
 		with_collision: bool = true, graph: StreetGraph = null) -> void:
+	# Houses and characters are Y-sorted together, so a character north of a
+	# house is drawn behind its roof.
+	parent.y_sort_enabled = true
 	var ground := _visual(Level.rect_outline(bounds), GROUND_COLOR)
 	ground.z_index = -3
 	ground.material = _ground_material(Color("3f423d"), Color("2f312d"), 44.0, 0.24, 0.10)
@@ -74,24 +83,37 @@ static func _add_house(parent: Node2D, footprint: PackedVector2Array, with_colli
 	var rise := Vector2(0.0, -clampf(minf(box.size.x, box.size.y) * 0.22, MIN_RISE, MAX_RISE))
 	var roof_color := _roof_color(footprint)
 	var roof := _inflated(footprint)
-	var host := _host(parent, footprint, with_collision)
-	_add_walls(host, footprint, rise, roof_color)
-	_add_slopes(host, roof, rise, roof_color)
+	# Anchor the house on the south edge of its footprint: the Y-sort key is the
+	# node origin, and that edge is where a character passes in front of it.
+	var anchor := Vector2(0.0, box.end.y)
+	var offset := -anchor
+	var host := _house_host(parent, anchor)
+	if with_collision:
+		_add_house_collision(host, footprint, offset)
+	var visual := Node2D.new()
+	visual.z_index = HOUSE_Z_INDEX
+	host.add_child(visual)
+	_add_walls(visual, _shifted(footprint, offset), rise, roof_color)
+	_add_slopes(visual, _shifted(roof, offset), rise, roof_color)
 	var outline := Line2D.new()
-	outline.points = _shifted(roof, rise)
+	outline.points = _shifted(_shifted(roof, offset), rise)
 	outline.closed = true
 	outline.width = 1.5
 	outline.default_color = EDGE_COLOR
 	outline.antialiased = true
-	host.add_child(outline)
+	visual.add_child(outline)
 
-static func _host(parent: Node2D, footprint: PackedVector2Array,
-		with_collision: bool) -> Node2D:
-	if not with_collision:
-		var node := Node2D.new()
-		parent.add_child(node)
-		return node
+static func _house_host(parent: Node2D, anchor: Vector2) -> Node2D:
+	var host := Node2D.new()
+	host.position = anchor
+	host.y_sort_enabled = true
+	parent.add_child(host)
+	return host
+
+static func _add_house_collision(host: Node2D, footprint: PackedVector2Array,
+		offset: Vector2) -> void:
 	var body := StaticBody2D.new()
+	body.position = offset
 	body.collision_layer = 1
 	body.collision_mask = 0
 	var collision := CollisionPolygon2D.new()
@@ -100,8 +122,7 @@ static func _host(parent: Node2D, footprint: PackedVector2Array,
 	var obstacle := NavigationObstacle2D.new()
 	obstacle.vertices = footprint
 	body.add_child(obstacle)
-	parent.add_child(body)
-	return body
+	host.add_child(body)
 
 static func _add_walls(host: Node2D, footprint: PackedVector2Array, rise: Vector2,
 		_roof_color: Color) -> void:
