@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/level/generation/generated_town.gd" id="1"]
+[ext_resource type="PackedScene" path="res://debug/debug_overlay.tscn" id="2"]
+[ext_resource type="Script" path="res://game/level/generation/town_gen_settings.gd" id="3"]
+
+[sub_resource type="Resource" id="TownGenSettings_default"]
+script = ExtResource("3")
+
+[node name="GeneratedTown" type="Node2D" node_paths=PackedStringArray("navigation_region")]
+script = ExtResource("1")
+navigation_region = NodePath("NavigationRegion")
+settings = SubResource("TownGenSettings_default")
+
+[node name="NavigationRegion" type="NavigationRegion2D" parent="."]
+
+[node name="DebugOverlay" parent="." instance=ExtResource("2")]

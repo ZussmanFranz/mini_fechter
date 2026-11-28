@@ -1,3 +1,4 @@
+@tool
 class_name Level
 extends Node2D
 
@@ -5,6 +6,7 @@ signal level_ready
 signal level_failed(reason: String)
 
 const AGENT_RADIUS := 17.0
+const CELL_SIZE := 10.0
 
 @export var street_graph: StreetGraph
 @export var start_zones: Array[StartZone] = []
@@ -14,9 +16,19 @@ const AGENT_RADIUS := 17.0
 
 var is_level_ready := false
 var _baking := false
+var _map: RID
+
+func _exit_tree() -> void:
+	_free_map()
+
+func _free_map() -> void:
+	if _map.is_valid():
+		NavigationServer2D.free_rid(_map)
+		_map = RID()
 
 func _ready() -> void:
-	bake_level()
+	if not Engine.is_editor_hint():
+		bake_level()
 
 func get_navigation_map() -> RID:
 	return navigation_region.get_navigation_map()
@@ -30,6 +42,7 @@ func bake_level() -> void:
 	_baking = true
 	var polygon := NavigationPolygon.new()
 	polygon.agent_radius = AGENT_RADIUS
+	polygon.cell_size = CELL_SIZE
 	var source := NavigationMeshSourceGeometryData2D.new()
 	source.add_traversable_outline(_in_region(rect_outline(bounds)))
 	for footprint: PackedVector2Array in building_footprints:
@@ -55,9 +68,15 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 		_baking = false
 		level_failed.emit("Navigation bake produced no walkable polygons.")
 		return
-	var map := get_navigation_map()
-	var iteration := NavigationServer2D.map_get_iteration_id(map)
+	_free_map()
+	_map = NavigationServer2D.map_create()
+	var map := _map
 	var region := navigation_region.get_rid()
+	NavigationServer2D.map_set_use_async_iterations(map, false)
+	NavigationServer2D.region_set_use_async_iterations(region, false)
+	NavigationServer2D.map_set_merge_rasterizer_cell_scale(map, 0.25)
+	navigation_region.set_navigation_map(map)
+	NavigationServer2D.map_set_active(map, true)
 	var probe := Vector2.ZERO
 	var vertices := polygon.get_vertices()
 	var first_polygon := polygon.get_polygon(0)
@@ -65,11 +84,33 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 		probe += vertices[index]
 	probe = navigation_region.to_global(probe / first_polygon.size())
 	navigation_region.navigation_polygon = polygon
-	while is_inside_tree():
+	for frame: int in 60:
 		await get_tree().physics_frame
-		if NavigationServer2D.map_get_iteration_id(map) != iteration \
-				and NavigationServer2D.map_get_closest_point_owner(map, probe) == region:
+		if not is_inside_tree():
+			return
+		if NavigationServer2D.map_get_iteration_id(map) != 0 \
+				and NavigationServer2D.map_get_closest_point_owner(map, probe) == region \
+				and NavigationServer2D.map_get_closest_point(map, probe).distance_to(probe) < 0.1:
 			_baking = false
+			var errors := _validate_navigation()
+			if not errors.is_empty():
+				_discard_navigation()
+				_reject_navigation("\n".join(errors))
+				return
 			is_level_ready = true
 			level_ready.emit()
 			return
+	_baking = false
+	_discard_navigation()
+	_reject_navigation("Navigation map did not synchronize.")
+
+func _discard_navigation() -> void:
+	navigation_region.set_navigation_map(RID())
+	_free_map()
+	navigation_region.navigation_polygon = null
+
+func _validate_navigation() -> PackedStringArray:
+	return PackedStringArray()
+
+func _reject_navigation(reason: String) -> void:
+	level_failed.emit(reason)

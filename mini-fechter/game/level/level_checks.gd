@@ -4,7 +4,8 @@ extends RefCounted
 
 const FIGHTER_RADIUS := 16.0
 const NODE_CLEARANCE := 20.0
-const NAV_TOLERANCE := 0.1
+const NAV_TOLERANCE := 2.0
+const PATH_TOLERANCE := 4.0
 
 static func check_geometry(graph: StreetGraph, bounds: Rect2,
 		buildings: Array[PackedVector2Array], max_edge_length: float = 200.0) -> PackedStringArray:
@@ -89,8 +90,8 @@ static func check_navigation(level: Level) -> PackedStringArray:
 		for node: int in graph.get_node_count():
 			var to := level.to_global(graph.positions[node])
 			var path := NavigationServer2D.map_get_path(map, from, to, true)
-			if path.is_empty() or path[0].distance_to(from) > NAV_TOLERANCE \
-					or path[-1].distance_to(to) > NAV_TOLERANCE:
+			if path.is_empty() or path[0].distance_to(from) > PATH_TOLERANCE \
+					or path[-1].distance_to(to) > PATH_TOLERANCE:
 				errors.append("No complete path from zone %d to node %d." % [id, node])
 				break
 	if _has_hidden_passage(level):

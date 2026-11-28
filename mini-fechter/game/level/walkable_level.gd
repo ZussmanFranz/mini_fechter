@@ -22,3 +22,4 @@ func _spawn_captain() -> void:
 	camera.limit_bottom = ceili(world_bounds.end.y)
 	captain.add_child(camera)
 	add_child(captain)
+	captain.navigation.agent.set_navigation_map(get_navigation_map())
