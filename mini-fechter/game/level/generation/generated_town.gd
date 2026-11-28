@@ -47,5 +47,5 @@ func _reject_navigation(reason: String) -> void:
 func _validate_navigation() -> PackedStringArray:
 	var errors := LevelChecks.check_navigation(self)
 	if errors.is_empty():
-		LevelGeometry.build(self, bounds, building_footprints)
+		LevelGeometry.build(self, bounds, building_footprints, true, street_graph)
 	return errors
