@@ -31,6 +31,7 @@ func _attempt_next(failure: String) -> void:
 		is_level_ready = false
 		street_graph = layout.graph
 		bounds = layout.bounds
+		wall_outline = layout.wall_outline
 		building_footprints = layout.buildings
 		start_zones = layout.start_zones
 		bake_level()
@@ -47,5 +48,5 @@ func _reject_navigation(reason: String) -> void:
 func _validate_navigation() -> PackedStringArray:
 	var errors := LevelChecks.check_navigation(self)
 	if errors.is_empty():
-		LevelGeometry.build(self, bounds, building_footprints, true, street_graph)
+		LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	return errors

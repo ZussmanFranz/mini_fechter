@@ -11,7 +11,10 @@ extends RefCounted
 
 const WALL_THICKNESS := 24.0
 const GROUND_COLOR := Color("484c49")
+const OUTSKIRTS_COLOR := Color("2e3529")
 const WALL_COLOR := Color("51454b")
+const WALL_PARAPET_COLOR := Color("695d62")
+const TOWER_ROOF_COLOR := Color("3b4852")
 const PLASTER_COLOR := Color("8f7f68")
 const EDGE_COLOR := Color(0.10, 0.08, 0.07, 0.9)
 const RIDGE_COLOR := Color(1.0, 0.94, 0.86, 0.30)
@@ -30,11 +33,19 @@ static var ROOFS: Array[Color] = [Color("a85338"), Color("43525b"), Color("9e804
 static var ROOF_WEIGHTS: PackedFloat32Array = PackedFloat32Array([0.62, 0.22, 0.16])
 
 static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2Array],
-		with_collision: bool = true, graph: StreetGraph = null) -> void:
+		with_collision: bool = true, graph: StreetGraph = null,
+		wall_outline: PackedVector2Array = PackedVector2Array()) -> void:
 	# Houses and characters are Y-sorted together, so a character north of a
 	# house is drawn behind its roof.
 	parent.y_sort_enabled = true
-	var ground := _visual(Level.rect_outline(bounds), GROUND_COLOR)
+	var has_organic_wall := wall_outline.size() >= 3
+	if has_organic_wall:
+		var outskirts := _visual(Level.rect_outline(bounds.grow(WALL_THICKNESS)), OUTSKIRTS_COLOR)
+		outskirts.z_index = -4
+		outskirts.material = _ground_material(Color("343b2e"), Color("272d23"), 56.0, 0.10, 0.14)
+		parent.add_child(outskirts)
+	var ground_poly := wall_outline if has_organic_wall else Level.rect_outline(bounds)
+	var ground := _visual(ground_poly, GROUND_COLOR)
 	ground.z_index = -3
 	ground.material = _ground_material(Color("3f423d"), Color("2f312d"), 44.0, 0.24, 0.10)
 	parent.add_child(ground)
@@ -48,25 +59,159 @@ static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2
 		_add_shadow(shadows, footprint)
 	for footprint: PackedVector2Array in footprints:
 		_add_house(parent, footprint, with_collision)
-	var outer := bounds.grow(WALL_THICKNESS)
-	for wall: Rect2 in [Rect2(outer.position, Vector2(outer.size.x, WALL_THICKNESS)),
-			Rect2(Vector2(outer.position.x, bounds.end.y), Vector2(outer.size.x, WALL_THICKNESS)),
-			Rect2(Vector2(outer.position.x, bounds.position.y), Vector2(WALL_THICKNESS, bounds.size.y)),
-			Rect2(Vector2(bounds.end.x, bounds.position.y), Vector2(WALL_THICKNESS, bounds.size.y))]:
-		_add_solid(parent, Level.rect_outline(wall), WALL_COLOR, with_collision)
+	if has_organic_wall:
+		_add_curtain_wall(parent, shadows, wall_outline, with_collision)
+	else:
+		var outer := bounds.grow(WALL_THICKNESS)
+		for wall: Rect2 in [Rect2(outer.position, Vector2(outer.size.x, WALL_THICKNESS)),
+				Rect2(Vector2(outer.position.x, bounds.end.y), Vector2(outer.size.x, WALL_THICKNESS)),
+				Rect2(Vector2(outer.position.x, bounds.position.y), Vector2(WALL_THICKNESS, bounds.size.y)),
+				Rect2(Vector2(bounds.end.x, bounds.position.y), Vector2(WALL_THICKNESS, bounds.size.y))]:
+			_add_solid(parent, Level.rect_outline(wall), WALL_COLOR, with_collision)
 
 static func _add_streets(parent: Node2D, graph: StreetGraph) -> void:
 	var material := _ground_material(Color("5c5749"), Color("33302a"), 22.0, 0.14, 0.16)
+	var node_radii := PackedFloat32Array()
+	node_radii.resize(graph.get_node_count())
 	for edge: int in graph.widths.size():
-		var a := graph.positions[graph.edges[edge * 2]]
-		var b := graph.positions[graph.edges[edge * 2 + 1]]
+		var ia := graph.edges[edge * 2]
+		var ib := graph.edges[edge * 2 + 1]
+		var a := graph.positions[ia]
+		var b := graph.positions[ib]
 		var half := graph.widths[edge] * 0.5
+		node_radii[ia] = maxf(node_radii[ia], half)
+		node_radii[ib] = maxf(node_radii[ib], half)
 		var normal := (b - a).normalized().orthogonal() * half
 		var road := Polygon2D.new()
 		road.polygon = PackedVector2Array([a + normal, b + normal, b - normal, a - normal])
 		road.material = material
 		road.z_index = -2
 		parent.add_child(road)
+	for id: int in graph.get_node_count():
+		var radius := node_radii[id]
+		if radius <= 0.0:
+			continue
+		var is_plaza := graph.kinds[id] == StreetGraph.Kind.SQUARE
+		if is_plaza:
+			radius += 8.0
+		var cap := Polygon2D.new()
+		cap.polygon = _circle_poly(graph.positions[id], radius, 12 if is_plaza else 10)
+		cap.material = material
+		cap.z_index = -2
+		parent.add_child(cap)
+
+static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
+		wall_outline: PackedVector2Array, with_collision: bool) -> void:
+	var count := wall_outline.size()
+	var orientation := 1.0 if _signed_area(wall_outline) >= 0.0 else -1.0
+	var outer_ring := PackedVector2Array()
+	for i: int in count:
+		var prev := wall_outline[(i - 1 + count) % count]
+		var curr := wall_outline[i]
+		var next := wall_outline[(i + 1) % count]
+		var e0 := (curr - prev).normalized()
+		var e1 := (next - curr).normalized()
+		# For CW (orientation > 0) on Y-down screen coords, outward normal is right.orthogonal() * -1
+		var n0 := e0.orthogonal() * (-orientation)
+		var n1 := e1.orthogonal() * (-orientation)
+		var bisector := n0 + n1
+		if bisector.length_squared() < 0.001:
+			bisector = n0
+		else:
+			bisector = bisector.normalized()
+		var denom := maxf(0.45, bisector.dot(n0))
+		var miter := minf(WALL_THICKNESS / denom, WALL_THICKNESS * 1.8)
+		outer_ring.append(curr + bisector * miter)
+	var wall_rise := Vector2(0.0, -14.0)
+	for i: int in count:
+		var j := (i + 1) % count
+		var a_in := wall_outline[i]
+		var b_in := wall_outline[j]
+		var b_out := outer_ring[j]
+		var a_out := outer_ring[i]
+		var segment := PackedVector2Array([a_in, b_in, b_out, a_out])
+		_add_shadow(shadows, segment)
+		if with_collision:
+			var body := StaticBody2D.new()
+			body.collision_layer = 1
+			body.collision_mask = 0
+			var collision := CollisionPolygon2D.new()
+			collision.polygon = segment
+			body.add_child(collision)
+			var obstacle := NavigationObstacle2D.new()
+			obstacle.vertices = segment
+			body.add_child(obstacle)
+			parent.add_child(body)
+		var box := Rect2(a_in, Vector2.ZERO).expand(b_in).expand(a_out).expand(b_out)
+		var anchor := Vector2(0.0, box.end.y)
+		var shift := -anchor
+		var host := _house_host(parent, anchor)
+		var visual := Node2D.new()
+		visual.z_index = HOUSE_Z_INDEX
+		host.add_child(visual)
+		var shifted_seg := _shifted(segment, shift)
+		_add_wall_faces(visual, shifted_seg, wall_rise, WALL_COLOR.darkened(0.22))
+		var top := Polygon2D.new()
+		top.polygon = _shifted(shifted_seg, wall_rise)
+		top.color = WALL_PARAPET_COLOR
+		visual.add_child(top)
+		var outline := Line2D.new()
+		outline.points = _shifted(shifted_seg, wall_rise)
+		outline.closed = true
+		outline.width = 1.5
+		outline.default_color = EDGE_COLOR
+		outline.antialiased = true
+		visual.add_child(outline)
+	for i: int in count:
+		var center := wall_outline[i].lerp(outer_ring[i], 0.52)
+		var tower := _circle_poly(center, WALL_THICKNESS * 0.72, 10)
+		_add_shadow(shadows, tower)
+		var tower_rise := Vector2(0.0, -22.0)
+		var max_y := tower[0].y
+		for p: Vector2 in tower:
+			max_y = maxf(max_y, p.y)
+		var anchor := Vector2(0.0, max_y)
+		var shift := -anchor
+		var host := _house_host(parent, anchor)
+		var visual := Node2D.new()
+		visual.z_index = HOUSE_Z_INDEX
+		host.add_child(visual)
+		var shifted := _shifted(tower, shift)
+		_add_wall_faces(visual, shifted, tower_rise, WALL_COLOR.darkened(0.16))
+		var roof := Polygon2D.new()
+		roof.polygon = _shifted(shifted, tower_rise)
+		roof.color = TOWER_ROOF_COLOR
+		visual.add_child(roof)
+		var rim := Line2D.new()
+		rim.points = _shifted(shifted, tower_rise)
+		rim.closed = true
+		rim.width = 1.5
+		rim.default_color = EDGE_COLOR
+		rim.antialiased = true
+		visual.add_child(rim)
+
+static func _add_wall_faces(host: Node2D, footprint: PackedVector2Array, rise: Vector2,
+		base_color: Color) -> void:
+	var center := _centroid(footprint)
+	for i: int in footprint.size():
+		var a := footprint[i]
+		var b := footprint[(i + 1) % footprint.size()]
+		var outward := (b - a).normalized().orthogonal()
+		if outward.dot(a - center) < 0.0:
+			outward = -outward
+		if outward.y < 0.05:
+			continue
+		var wall := Polygon2D.new()
+		wall.polygon = PackedVector2Array([a, b, b + rise, a + rise])
+		wall.color = base_color.darkened(0.24 * outward.y)
+		host.add_child(wall)
+
+static func _circle_poly(center: Vector2, radius: float, segments: int) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i: int in segments:
+		var angle := TAU * float(i) / float(segments)
+		points.append(center + Vector2.from_angle(angle) * radius)
+	return points
 
 static func _add_shadow(parent: Node2D, footprint: PackedVector2Array) -> void:
 	var shadow := Polygon2D.new()

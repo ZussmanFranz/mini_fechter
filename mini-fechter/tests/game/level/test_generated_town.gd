@@ -13,10 +13,28 @@ func test_same_seed_produces_identical_layout() -> void:
 	assert_eq(first.graph.kinds, second.graph.kinds)
 	assert_eq(first.graph.widths, second.graph.widths)
 	assert_eq(first.buildings, second.buildings)
+	assert_eq(first.wall_outline, second.wall_outline)
+	assert_eq(first.anchor_nodes, second.anchor_nodes)
 	assert_ne(first.graph.positions, TownGenerator.build(settings, 18).graph.positions)
-	for i: int in first.start_zones.size():
+	assert_eq(first.start_zones.size(), second.start_zones.size())
+	for i: int in mini(first.start_zones.size(), second.start_zones.size()):
 		assert_eq(first.start_zones[i].spawn_points, second.start_zones[i].spawn_points)
 		assert_eq(first.start_zones[i].facing, second.start_zones[i].facing)
+
+func test_town_places_gangs_at_growth_anchors_inside_the_wall() -> void:
+	var settings := TownGenSettings.new()
+	var layout := TownGenerator.build(settings, 17)
+	assert_eq(layout.errors, PackedStringArray())
+	assert_eq(layout.anchor_nodes.size(), 2)
+	assert_eq(layout.start_zones.size(), 2)
+	assert_true(layout.wall_outline.size() >= 3)
+	assert_false(layout.buildings.is_empty())
+	if layout.anchor_nodes.size() != 2 or layout.start_zones.size() != 2:
+		return
+	for i: int in layout.anchor_nodes.size():
+		assert_eq(layout.start_zones[i].spawn_points[0], layout.graph.positions[layout.anchor_nodes[i]])
+	for point: Vector2 in layout.graph.positions:
+		assert_true(Geometry2D.is_point_in_polygon(point, layout.wall_outline))
 
 func test_twenty_seeds_generate_walkable_towns() -> void:
 	for seed_value: int in range(1, 21):

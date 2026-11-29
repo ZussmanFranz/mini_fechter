@@ -11,6 +11,7 @@ const CELL_SIZE := 10.0
 @export var street_graph: StreetGraph
 @export var start_zones: Array[StartZone] = []
 @export var bounds: Rect2
+@export var wall_outline := PackedVector2Array()
 @export var navigation_region: NavigationRegion2D
 @export var building_footprints: Array[PackedVector2Array] = []
 
@@ -44,7 +45,8 @@ func bake_level() -> void:
 	polygon.agent_radius = AGENT_RADIUS
 	polygon.cell_size = CELL_SIZE
 	var source := NavigationMeshSourceGeometryData2D.new()
-	source.add_traversable_outline(_in_region(rect_outline(bounds)))
+	var perimeter := wall_outline if wall_outline.size() >= 3 else rect_outline(bounds)
+	source.add_traversable_outline(_in_region(perimeter))
 	for footprint: PackedVector2Array in building_footprints:
 		source.add_obstruction_outline(_in_region(footprint))
 	NavigationServer2D.bake_from_source_geometry_data_async(polygon, source,

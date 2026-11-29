@@ -9,7 +9,7 @@ const CAPTAIN := preload("res://game/characters/captain.tscn")
 func _ready() -> void:
 	if spawn_captain:
 		level_ready.connect(_spawn_captain, CONNECT_ONE_SHOT)
-	LevelGeometry.build(self, bounds, building_footprints, true, street_graph)
+	LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	super._ready()
 
 func _spawn_captain() -> void:

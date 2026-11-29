@@ -19,6 +19,6 @@ func _generate() -> void:
 	if _report.is_empty():
 		_preview = Node2D.new()
 		add_child(_preview)
-		LevelGeometry.build(_preview, layout.bounds, layout.buildings, false)
+		LevelGeometry.build(_preview, layout.bounds, layout.buildings, false, layout.graph, layout.wall_outline)
 		_report = "Geometry and spawn-zone checks passed. Run generated_town.tscn to check navigation."
 	notify_property_list_changed()

@@ -4,51 +4,31 @@ extends RefCounted
 
 static func build(layout: TownLayout, settings: TownGenSettings) -> void:
 	var graph := layout.graph
-	var distances: Array[PackedFloat32Array] = []
-	var diameter := 0.0
-	for id: int in graph.get_node_count():
-		var row := LevelChecks.get_distances(graph, id)
-		distances.append(row)
-		for distance: float in row:
-			diameter = maxf(diameter, distance)
-	var minimum := maxf(diameter * 0.5, settings.min_start_distance)
-	var center_distances := distances[layout.center]
-	var candidates: Dictionary[int, StartZone] = {}
-	var degrees := PackedInt32Array()
-	for id: int in graph.get_node_count():
-		var neighbors := graph.get_neighbors(id)
-		degrees.append(neighbors.size())
-		if id == layout.center or neighbors.size() < 2 or center_distances[id] < minimum * 0.4:
-			continue
+	if layout.anchor_nodes.size() != 2 or layout.anchor_nodes.has(-1):
+		layout.errors.append("Both gang anchors must be connected to the town.")
+		return
+	var center_distances := LevelChecks.get_distances(graph, layout.center)
+	var zones: Array[StartZone] = []
+	for id: int in layout.anchor_nodes:
 		var toward := -1
 		var best := INF
-		for next: int in neighbors:
+		for next: int in graph.get_neighbors(id):
 			var route := center_distances[next] + graph.positions[id].distance_to(graph.positions[next])
 			if route < best:
 				best = route
 				toward = next
+		if toward < 0:
+			layout.errors.append("Gang anchor %d has no outgoing street." % id)
+			return
 		var zone := _place(graph, id, toward, settings.max_gang_size)
-		if zone != null:
-			candidates[id] = zone
-	var best_score := INF
-	var anchors := candidates.keys()
-	for i: int in anchors.size():
-		var a: int = anchors[i]
-		for j: int in range(i + 1, anchors.size()):
-			var b: int = anchors[j]
-			var separation := distances[a][b]
-			if separation < minimum:
-				continue
-			var score := absf(center_distances[a] - center_distances[b]) \
-					+ absi(degrees[a] - degrees[b]) * 200.0 - separation * 0.05
-			if score < best_score and _separated(candidates[a], candidates[b]):
-				best_score = score
-				layout.start_zones.assign([candidates[a], candidates[b]])
-	if layout.start_zones.is_empty():
-		layout.errors.append("Could not place two sufficiently separated start zones.")
-	else:
-		layout.errors.append_array(LevelChecks.check_zones(graph, layout.start_zones,
-				settings.max_gang_size, settings.min_start_distance, diameter))
+		if zone == null:
+			layout.errors.append("Gang anchor %d cannot fit %d fighters." % [id, settings.max_gang_size])
+			return
+		zones.append(zone)
+	layout.errors.append_array(LevelChecks.check_zones(graph, zones,
+			settings.max_gang_size, settings.min_start_distance))
+	if layout.errors.is_empty():
+		layout.start_zones = zones
 
 static func _place(graph: StreetGraph, anchor: int, toward: int, count: int) -> StartZone:
 	var zone := StartZone.new()
@@ -79,10 +59,3 @@ static func _place(graph: StreetGraph, anchor: int, toward: int, count: int) -> 
 			return null
 		ring += spacing
 	return zone
-
-static func _separated(a: StartZone, b: StartZone) -> bool:
-	for first: Vector2 in a.spawn_points:
-		for second: Vector2 in b.spawn_points:
-			if first.distance_squared_to(second) < StartZone.MIN_SPAWN_SPACING * StartZone.MIN_SPAWN_SPACING:
-				return false
-	return true

@@ -15,7 +15,7 @@ static func build(settings: TownGenSettings, seed_value: int) -> TownLayout:
 	TownStreets.build(layout, settings, rng)
 	if not layout.errors.is_empty():
 		return layout
-	TownBlocks.build(layout, settings)
+	TownBlocks.build(layout, settings, rng)
 	layout.errors = LevelChecks.check_geometry(layout.graph, layout.bounds, layout.buildings,
 			settings.max_edge_length)
 	if layout.errors.is_empty():
