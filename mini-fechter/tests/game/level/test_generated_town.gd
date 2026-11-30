@@ -13,6 +13,7 @@ func test_same_seed_produces_identical_layout() -> void:
 	assert_eq(first.graph.kinds, second.graph.kinds)
 	assert_eq(first.graph.widths, second.graph.widths)
 	assert_eq(first.buildings, second.buildings)
+	assert_eq(first.building_approaches, second.building_approaches)
 	assert_eq(first.wall_outline, second.wall_outline)
 	assert_eq(first.anchor_nodes, second.anchor_nodes)
 	assert_ne(first.graph.positions, TownGenerator.build(settings, 18).graph.positions)
@@ -53,6 +54,14 @@ func test_twenty_seeds_generate_walkable_towns() -> void:
 		assert_between(town.get("attempts") as int, 1, TownGenerator.MAX_ATTEMPTS, "seed %d" % seed_value)
 		if level.is_level_ready:
 			assert_eq(level.start_zones.size(), 2)
-			assert_eq(LevelChecks.check_navigation(level), PackedStringArray())
+			var approaches: PackedVector2Array = town.get("building_approaches")
+			assert_false(approaches.is_empty(), "seed %d must have houses" % seed_value)
+			assert_eq(LevelChecks.check_town_navigation(level, approaches), PackedStringArray())
+			if not approaches.is_empty():
+				var blocked := approaches.duplicate()
+				var house := level.building_footprints[0]
+				blocked[0] = (house[0] + house[2]) * 0.5
+				var errors := LevelChecks.check_town_navigation(level, blocked)
+				assert_has(errors, "House 0 has no reachable approach from the street.")
 		level.queue_free()
 		await wait_physics_frames(1)

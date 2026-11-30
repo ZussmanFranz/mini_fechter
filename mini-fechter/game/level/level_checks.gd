@@ -73,6 +73,56 @@ static func check_zones(graph: StreetGraph, zones: Array[StartZone], max_gang_si
 	return errors
 
 static func check_navigation(level: Level) -> PackedStringArray:
+	var errors := _check_street_paths(level)
+	if _has_hidden_passage(level):
+		errors.append("Navigation mesh extends beyond the street graph corridors.")
+	return errors
+
+static func check_town_navigation(level: Level, approaches: PackedVector2Array) -> PackedStringArray:
+	var errors := _check_street_paths(level)
+	if not errors.is_empty():
+		return errors
+	if approaches.size() != level.building_footprints.size():
+		return PackedStringArray(["Expected one approach per house."])
+	var map := level.get_navigation_map()
+	var region := level.navigation_region.get_rid()
+	var start := level.to_global(level.start_zones[0].spawn_points[0])
+	for id: int in approaches.size():
+		var point := level.to_global(approaches[id])
+		if not _on_mesh(map, region, point) or not _has_complete_path(map, start, point):
+			errors.append("House %d has no reachable approach from the street." % id)
+
+	# In generated towns the spaces between rows are public lanes and yards.
+	# Unlike the sandbox, these may lie outside the street graph, but must be connected.
+	var mesh := level.navigation_region.navigation_polygon
+	var vertices := mesh.get_vertices()
+	for id: int in mesh.get_polygon_count():
+		var polygon := mesh.get_polygon(id)
+		var center := Vector2.ZERO
+		var area_twice := 0.0
+		var perimeter := 0.0
+		var origin := vertices[polygon[0]]
+		for i: int in polygon.size():
+			var a := vertices[polygon[i]]
+			var b := vertices[polygon[(i + 1) % polygon.size()]]
+			center += a
+			area_twice += (a - origin).cross(b - origin)
+			perimeter += a.distance_to(b)
+		# Ignore bake slivers narrower than a pixel, not isolated playable yards.
+		if absf(area_twice) < perimeter * 0.5:
+			continue
+		var point := level.navigation_region.to_global(center / polygon.size())
+		if not _has_complete_path(map, start, point):
+			errors.append("Town has an open space disconnected from the street.")
+			break
+	return errors
+
+static func _has_complete_path(map: RID, from: Vector2, to: Vector2) -> bool:
+	var path := NavigationServer2D.map_get_path(map, from, to, true)
+	return not path.is_empty() and path[0].distance_to(from) <= PATH_TOLERANCE \
+			and path[-1].distance_to(to) <= PATH_TOLERANCE
+
+static func _check_street_paths(level: Level) -> PackedStringArray:
 	var errors := PackedStringArray()
 	var graph := level.street_graph
 	var map := level.get_navigation_map()
@@ -89,13 +139,9 @@ static func check_navigation(level: Level) -> PackedStringArray:
 		var from := level.to_global(zone.spawn_points[0])
 		for node: int in graph.get_node_count():
 			var to := level.to_global(graph.positions[node])
-			var path := NavigationServer2D.map_get_path(map, from, to, true)
-			if path.is_empty() or path[0].distance_to(from) > PATH_TOLERANCE \
-					or path[-1].distance_to(to) > PATH_TOLERANCE:
+			if not _has_complete_path(map, from, to):
 				errors.append("No complete path from zone %d to node %d." % [id, node])
 				break
-	if _has_hidden_passage(level):
-		errors.append("Navigation mesh extends beyond the street graph corridors.")
 	return errors
 
 static func get_diameter(graph: StreetGraph) -> float:

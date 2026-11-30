@@ -4,6 +4,7 @@ extends "res://game/level/walkable_level.gd"
 
 var attempts := 0
 var generated_seed: int
+var building_approaches := PackedVector2Array()
 
 func _ready() -> void:
 	if spawn_captain:
@@ -33,6 +34,7 @@ func _attempt_next(failure: String) -> void:
 		bounds = layout.bounds
 		wall_outline = layout.wall_outline
 		building_footprints = layout.buildings
+		building_approaches = layout.building_approaches
 		start_zones = layout.start_zones
 		bake_level()
 		return
@@ -46,7 +48,7 @@ func _reject_navigation(reason: String) -> void:
 	_fail_bake(reason)
 
 func _validate_navigation() -> PackedStringArray:
-	var errors := LevelChecks.check_navigation(self)
+	var errors := LevelChecks.check_town_navigation(self, building_approaches)
 	if errors.is_empty():
 		LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	return errors
