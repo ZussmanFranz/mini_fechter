@@ -92,6 +92,10 @@ guard={
 2d_physics/layer_3="hitboxes"
 2d_physics/layer_4="hurtboxes"
 
+[navigation]
+
+2d/warnings/navmesh_edge_merge_errors=false
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

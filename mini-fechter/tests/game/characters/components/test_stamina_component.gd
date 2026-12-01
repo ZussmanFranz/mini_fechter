@@ -63,6 +63,20 @@ func test_regeneration_cannot_fill_lost_max() -> void:
 	_stamina.tick(100.0)
 	assert_almost_eq(_stamina.pool.get_current(), 70.0, TOLERANCE)
 
+func test_regen_multiplier_slows_regeneration() -> void:
+	_stamina.regen_multiplier = 0.3
+	_stamina.try_spend(50.0)
+	_stamina.tick(1.0)  # delay is over
+	_stamina.tick(2.0)  # 2 s * 10/s * 0.3 = 6
+	assert_almost_eq(_stamina.pool.get_current(), 56.0, TOLERANCE)
+
+
+func test_zero_regen_multiplier_pauses_regeneration() -> void:
+	_stamina.regen_multiplier = 0.0
+	_stamina.try_spend(50.0)
+	_stamina.tick(1.0)
+	_stamina.tick(5.0)
+	assert_almost_eq(_stamina.pool.get_current(), 50.0, TOLERANCE)
 
 # === Exhaustion ===
 

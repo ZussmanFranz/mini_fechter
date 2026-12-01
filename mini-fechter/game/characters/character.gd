@@ -101,7 +101,7 @@ func _physics_process(delta: float) -> void:
 		navigation.tick(delta)
 	if _controller != null and _controller.enabled:
 		_controller.tick(delta)
-	_update_guard(delta)
+	_update_guard()
 	if locomotion != null:
 		locomotion.tick(delta)
 	if combat != null:
@@ -130,16 +130,13 @@ func can_block_from(attacker_position: Vector2) -> bool:
 # High-level actions coordinate several components, so the player and the AI
 # go through the same rules instead of each re-implementing them.
 
-## Starts the current attack if the character is ready and can pay for it.
-## Returns true if the attack started.
+## Starts the current attack if the character can swing and can pay for it.
+## Attacking out of the guard drops it and adds guard_exit_time to windup;
+## failing the stamina check keeps the guard intact.
 func try_attack() -> bool:
 	if not is_alive() or combat == null or stamina == null:
 		return false
-	# Attacking out of the guard lowers it; if the attack cannot start, it is
-	# raised again next frame as long as the controller still wants it.
-	combat.stop_guard()
-	# Check readiness first so stamina is never spent on an attack that cannot start.
-	if not combat.is_ready():
+	if not combat.can_start_attack():
 		return false
 	var attack := combat.attack
 	if not stamina.try_spend(attack.stamina_cost):
@@ -151,7 +148,7 @@ func try_attack() -> bool:
 
 ## Wish to hold the guard up (true) or down (false). Kept until changed, like
 ## movement intent. The guard rises only when the character can raise it:
-## not attacking, not stunned, not exhausted.
+## not attacking, not exiting guard, not stunned, not exhausted.
 func set_guarding(value: bool) -> void:
 	_wants_guard = value
 
@@ -243,20 +240,20 @@ func _tick_corpse(delta: float) -> void:
 
 
 ## Raises, holds or lowers the guard according to _wants_guard, and applies
-## its costs: stamina drain (which also pauses regeneration) and slower movement.
-func _update_guard(delta: float) -> void:
+## its penalties: slower stamina regeneration and slower movement.
+func _update_guard() -> void:
 	if combat == null or stats == null:
 		return
 	var can_hold := stamina == null or not stamina.is_exhausted()
 	if _wants_guard and can_hold:
-		# Fails quietly while attacking or stunned; retried next frame.
+		# Fails quietly while attacking, exiting guard or stunned; retried next frame.
 		combat.start_guard()
 	else:
 		combat.stop_guard()
 
 	var guarding := combat.is_guarding()
-	if guarding and stamina != null:
-		stamina.drain(stats.guard_stamina_drain * delta)
+	if stamina != null:
+		stamina.regen_multiplier = stats.guard_stamina_regen_multiplier if guarding else 1.0
 	if locomotion != null:
 		locomotion.speed_multiplier = stats.guard_move_multiplier if guarding else 1.0
 
