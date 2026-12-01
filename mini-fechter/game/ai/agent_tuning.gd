@@ -28,23 +28,34 @@ extends Resource
 
 
 @export_group("Danger")
-## Seen enemies closer than this count as threats.
+## Seen enemies closer than this count as immediate threats.
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var threat_range: float = 120.0
 ## Seen allies closer than this count as support.
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var ally_range: float = 150.0
-## Risk added by one threat inside my guard arc.
-@export_range(0.0, 1.0, 0.01) var risk_per_threat: float = 0.25
-## A threat outside my guard arc counts as this many threats in front of me.
+## Risk added by one close threat inside my guard arc.
+@export_range(0.0, 1.0, 0.01) var risk_per_threat: float = 0.20
+## A close threat outside my guard arc counts as this many threats in front of me.
 @export_range(1.0, 5.0, 0.1) var flank_threat_multiplier: float = 2.0
+## A seen enemy beyond threat_range counts as this many front threats.
+@export_range(0.0, 1.0, 0.05) var distant_threat_multiplier: float = 0.5
 ## Each ally nearby cancels this many threats (never below zero threats).
 @export_range(0.0, 5.0, 0.1) var ally_relief: float = 0.5
-## Risk added when one more hit would kill (half of it with two hits left,
-## a third with three...). Only while there are threats.
-@export_range(0.0, 1.0, 0.01) var wound_risk: float = 0.5
+## Risk added when one more hit would kill (scaled down at 2-3 hits, 0 at 4+).
+@export_range(0.0, 1.0, 0.01) var wound_risk: float = 0.50
 ## Risk added at zero stamina (less with more stamina): no stamina, no guard.
 @export_range(0.0, 1.0, 0.01) var exhaustion_risk: float = 0.25
-## Risk at which the IN_DANGER fact becomes true.
-@export_range(0.0, 1.0, 0.01) var danger_threshold: float = 0.6
+## Risk at which IN_DANGER switches from false to true.
+@export_range(0.0, 1.0, 0.01) var danger_enter_threshold: float = 0.60
+## Risk below which IN_DANGER switches back to false (hysteresis).
+@export_range(0.0, 1.0, 0.01) var danger_exit_threshold: float = 0.40
+## Temporary risk spike added on taking a clean hit.
+@export_range(0.0, 1.0, 0.01) var hit_shock_amount: float = 0.35
+## Temporary risk spike added when the guard is broken.
+@export_range(0.0, 1.0, 0.01) var guard_break_shock: float = 0.45
+## Upper cap for stacked hit_shock.
+@export_range(0.0, 1.0, 0.01) var hit_shock_max: float = 0.60
+## How fast hit_shock decays per second at courage 1.0 (multiplied by courage).
+@export_range(0.01, 2.0, 0.01, "suffix:/s") var hit_shock_decay: float = 0.20
 
 
 @export_group("Approach")

@@ -44,7 +44,7 @@ func is_valid(agent: Object) -> bool:
 	var body := me.character
 	if body == null or body.navigation == null or body.navigation.agent == null:
 		return false
-	if _living_threat_positions(me.blackboard.threats).is_empty():
+	if _living_threat_positions(me.blackboard).is_empty():
 		return false
 	# While already walking to a chosen retreat point, keep it valid until
 	# arrival or _repath() finds that the route was cut off.
@@ -184,7 +184,7 @@ func _repath(me: GoapAgent) -> void:
 ## a safe path, so the fighter finishes its step instead of aborting near a wall.
 func _is_point_still_good(me: GoapAgent, point: Vector2) -> bool:
 	var body := me.character
-	var threat_positions := _living_threat_positions(me.blackboard.threats)
+	var threat_positions := _living_threat_positions(me.blackboard)
 	if body == null or threat_positions.is_empty():
 		return false
 	var my_position := body.global_position
@@ -213,7 +213,7 @@ func _compute_point(me: GoapAgent) -> Vector2:
 	_path_length = 0.0
 
 	var body := me.character
-	var threat_positions := _living_threat_positions(me.blackboard.threats)
+	var threat_positions := _living_threat_positions(me.blackboard)
 	if body == null or threat_positions.is_empty():
 		return NO_POINT
 	var my_position := body.global_position
@@ -251,11 +251,14 @@ func _compute_point(me: GoapAgent) -> Vector2:
 	return NO_POINT
 
 
-func _living_threat_positions(threats: Array[Character]) -> Array[Vector2]:
+func _living_threat_positions(blackboard: AgentBlackboard) -> Array[Vector2]:
 	var positions: Array[Vector2] = []
-	for threat in threats:
+	for threat in blackboard.threats:
 		if is_instance_valid(threat) and threat.is_alive():
 			positions.append(threat.global_position)
+	for enemy in blackboard.distant_enemies:
+		if is_instance_valid(enemy) and enemy.is_alive():
+			positions.append(enemy.global_position)
 	return positions
 
 
@@ -271,7 +274,7 @@ func _update_look(me: GoapAgent) -> void:
 	if body == null or body.locomotion == null:
 		return
 	var look := Vector2.INF
-	var threat_positions := _living_threat_positions(me.blackboard.threats)
+	var threat_positions := _living_threat_positions(me.blackboard)
 	if not threat_positions.is_empty():
 		look = _nearest_position(body.global_position, threat_positions)
 	elif me.blackboard.target != null:
