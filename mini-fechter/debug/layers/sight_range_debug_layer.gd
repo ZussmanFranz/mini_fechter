@@ -20,7 +20,7 @@ const SEGMENTS := 64
 
 func _init() -> void:
 	display_name = "Sight range"
-
+	enabled = false
 
 func _draw_layer() -> void:
 	for character in get_characters():

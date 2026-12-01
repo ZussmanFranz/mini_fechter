@@ -19,6 +19,7 @@ const LABEL_OFFSET := Vector2(0.0, -8.0)
 
 func _init() -> void:
 	display_name = "AI: target"
+	enabled = false
 
 
 func _draw_agent(character: Character, agent: GoapAgent) -> void:
