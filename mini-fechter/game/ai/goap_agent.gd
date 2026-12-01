@@ -179,6 +179,10 @@ func get_last_replan_reason() -> StringName:
 func get_replan_log() -> Array[String]:
 	return _replan_log.duplicate()
 
+## Own time advanced by tick(); stands still during the tactical pause.
+func get_clock() -> float:
+	return _clock
+
 
 # === Private: thinking ===
 

@@ -23,13 +23,17 @@ func test_not_aimed_at_a_zero_direction() -> void:
 
 # === Real fighters ===
 
-func test_invalid_when_stamina_too_low() -> void:
+func test_fails_when_stamina_too_low_to_swing() -> void:
 	var me := Helpers.spawn(self, Vector2.ZERO, 0)
 	Helpers.spawn(self, Vector2(30, 0), 1)
 	var agent := await _agent_with_target(me)
+	me.facing = Vector2.RIGHT
 	me.stamina.pool.drain(me.stamina.pool.get_current())
-	assert_false(AttackAction.new().is_valid(agent))
-
+	var action := AttackAction.new()
+	assert_true(action.is_valid(agent), "stays plannable so Wait -> Attack can be chosen")
+	action.enter(agent)
+	assert_eq(action.tick(agent, 0.016), Status.FAILED)
+	action.exit(agent)
 
 func test_attack_lands_and_succeeds() -> void:
 	var me := Helpers.spawn(self, Vector2.ZERO, 0)

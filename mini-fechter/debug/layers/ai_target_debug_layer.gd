@@ -33,7 +33,7 @@ func _draw_agent(character: Character, agent: GoapAgent) -> void:
 		draw_line(from, to, COLOR, width)
 	else:
 		draw_dashed_line(from, to, COLOR, width, DASH)
-	if world.get_fact(Facts.TARGET_OPEN) == true:
+	if world.get_fact(Facts.TARGET_ATTACKABLE) == true:
 		draw_circle(to, MARKER_RADIUS, COLOR)
 	else:
 		draw_arc(to, MARKER_RADIUS, 0.0, TAU, 16, COLOR, WIDTH)
