@@ -18,10 +18,10 @@ class EdgeErrorLogger:
 const TOWN := preload("res://game/level/generated_town.tscn")
 
 const EDGE_MERGE_DIAGNOSTIC := "navigation/2d/warnings/navmesh_edge_merge_errors"
-## Measured over seeds 1-20 at defaults: mean coverage 22.75%, worst 25.00%.
-## The band keeps a 2-3x margin over the pre-rework baseline of 8.48%.
-const COVERAGE_MEAN_MIN := 17.0
-const COVERAGE_MEAN_MAX := 26.0
+## Seeds 1–20 at defaults: mean coverage 22.28%, range 20.02–24.64%.
+## The band targets roughly 2–3 times the pre-rework baseline of 8.48%.
+const COVERAGE_MEAN_MIN := 18.0
+const COVERAGE_MEAN_MAX := 28.0
 ## Ring road share was 0.0 over seeds 1-20 even with a 12 px margin beyond the
 ## widest half-street; allow a small share for junction discs near gates.
 const RING_ROAD_MAX_SHARE := 0.05
@@ -30,8 +30,11 @@ const RING_ROAD_MARGIN := 12.0
 const MIN_WALL_HOUSES := 10
 const SEED_COUNT := 20
 
-## Pure TownGenerator builds shared between geometric tests, keyed by seed.
-static var _layouts: Dictionary[int, TownLayout] = {}
+const PRESETS: Array[Vector2] = [Vector2(1.0, 1.0), Vector2(0.4, 1.0), Vector2(2.0, 1.0),
+		Vector2(1.0, TownGenSettings.MIN_DENSITY_SCALE), Vector2(1.0, 2.0)]
+
+## Pure TownGenerator builds shared between geometric tests, keyed by preset and seed.
+static var _layouts: Dictionary[Vector3, TownLayout] = {}
 
 ## Edge-error logger and diagnostic setting held during the bake test, restored
 ## in after_each so an aborted test cannot leak them.
@@ -46,18 +49,21 @@ func after_each() -> void:
 		ProjectSettings.set_setting(EDGE_MERGE_DIAGNOSTIC, _edge_diagnostic_enabled)
 
 
-static func layout_for(seed_value: int) -> TownLayout:
-	if not _layouts.has(seed_value):
+static func layout_for(seed_value: int, preset: Vector2 = Vector2.ONE) -> TownLayout:
+	var key := Vector3(preset.x, preset.y, seed_value)
+	if not _layouts.has(key):
 		var settings := TownGenSettings.new()
 		settings.seed = seed_value
-		_layouts[seed_value] = TownGenerator.build(settings, seed_value)
-	return _layouts[seed_value]
+		settings.street_width_scale = preset.x
+		settings.density_scale = preset.y
+		_layouts[key] = TownGenerator.build(settings, seed_value)
+	return _layouts[key]
 
 
 static func polygon_area(polygon: PackedVector2Array) -> float:
 	var total := 0.0
 	for i: int in polygon.size():
-		total += polygon[i].cross(polygon[(i + 1) % polygon.size()])
+		total += (polygon[i] - polygon[0]).cross(polygon[(i + 1) % polygon.size()] - polygon[0])
 	return absf(total) * 0.5
 
 
@@ -156,7 +162,7 @@ func test_twenty_seeds_generate_walkable_towns() -> void:
 				var errors := LevelChecks.check_town_navigation(level, blocked, kinds)
 				assert_has(errors, "House 0 has no reachable approach from the street.")
 		level.queue_free()
-		await wait_process_frames(1)
+		await get_tree().create_timer(0.0).timeout
 
 
 func test_bakes_report_zero_navmesh_edge_merge_errors() -> void:
@@ -167,21 +173,39 @@ func test_bakes_report_zero_navmesh_edge_merge_errors() -> void:
 	_edge_error_logger = logger
 	_edge_diagnostic_enabled = enabled
 	var town_files := PackedStringArray()
-	for seed_value: int in range(1, SEED_COUNT + 1):
-		var town := TOWN.instantiate()
-		var settings := TownGenSettings.new()
-		settings.seed = seed_value
-		town.set("settings", settings)
-		town.set("spawn_captain", false)
-		var level := town as Level
-		logger.count = 0
-		add_child(level)
-		await wait_for_signal(level.level_ready, 5.0)
-		assert_true(level.is_level_ready, "seed %d must bake before edge errors mean anything" % seed_value)
-		assert_eq(logger.count, 0, "seed %d produced navmesh edge merge errors" % seed_value)
-		town_files.append("seed %d: %d edge error(s)" % [seed_value, logger.count])
-		level.queue_free()
-		await wait_process_frames(1)
+	for preset: Vector2 in [Vector2(1.0, 1.0), Vector2(0.4, 1.0), Vector2(2.0, 1.0),
+			Vector2(1.0, TownGenSettings.MIN_DENSITY_SCALE), Vector2(1.0, 2.0)]:
+		var longest := 0
+		var most_attempts := 0
+		var edge_errors := 0
+		for seed_value: int in range(1, SEED_COUNT + 1):
+			var town := TOWN.instantiate()
+			var settings := TownGenSettings.new()
+			settings.seed = seed_value
+			settings.street_width_scale = preset.x
+			settings.density_scale = preset.y
+			town.set("settings", settings)
+			town.set("spawn_captain", false)
+			var level := town as Level
+			var context := "width %.1f density %.1f seed %d" % [preset.x, preset.y, seed_value]
+			logger.count = 0
+			var started := Time.get_ticks_msec()
+			add_child(level)
+			await wait_for_signal(level.level_ready, 5.0)
+			var elapsed := Time.get_ticks_msec() - started
+			var attempts: int = town.get("attempts")
+			assert_true(level.is_level_ready, context + " must bake before edge errors mean anything")
+			assert_eq(logger.count, 0, context + " produced navmesh edge merge errors")
+			assert_lte(elapsed, 5000, context + " exceeded the 5 s budget")
+			assert_between(attempts, 1, TownGenerator.MAX_ATTEMPTS, context)
+			longest = maxi(longest, elapsed)
+			most_attempts = maxi(most_attempts, attempts)
+			edge_errors += logger.count
+			level.queue_free()
+			await get_tree().create_timer(0.0).timeout
+		town_files.append("width %.1f density %.1f: %d edge errors, max %d ms, max %d attempts" % [
+				preset.x, preset.y, edge_errors, longest, most_attempts,
+		])
 	gut.p("\n".join(town_files))
 
 
@@ -204,11 +228,9 @@ func test_coverage_is_monotonic_across_density_scales() -> void:
 	for seed_value: int in range(1, SEED_COUNT + 1):
 		var streets := PackedByteArray()
 		var coverages: Array[float] = []
+		var interior_counts := PackedInt32Array()
 		for density: float in [TownGenSettings.MIN_DENSITY_SCALE, 1.0, 2.0]:
-			var settings := TownGenSettings.new()
-			settings.seed = seed_value
-			settings.density_scale = density
-			var layout := TownGenerator.build(settings, seed_value)
+			var layout := layout_for(seed_value, Vector2(1.0, density))
 			assert_eq(layout.errors, PackedStringArray(), "seed %d at density %f" % [seed_value, density])
 			var graph := layout.graph
 			var fingerprint := var_to_bytes([graph.positions, graph.edges, graph.widths, layout.wall_outline])
@@ -218,10 +240,102 @@ func test_coverage_is_monotonic_across_density_scales() -> void:
 				assert_eq(fingerprint, streets,
 						"seed %d: density %f changed streets or wall" % [seed_value, density])
 			coverages.append(coverage_percent(layout))
+			interior_counts.append(layout.house_kinds.count(TownLayout.HouseKind.INTERIOR))
 		assert_true(coverages[0] < coverages[1],
 				"seed %d: sparse density covers more than default" % seed_value)
 		assert_true(coverages[1] < coverages[2],
 				"seed %d: default density covers more than dense" % seed_value)
+		# Measured counts were non-decreasing on all twenty seeds.
+		assert_true(interior_counts[0] <= interior_counts[1] and interior_counts[1] <= interior_counts[2],
+				"seed %d detached house counts: %s" % [seed_value, interior_counts])
+
+
+func test_houses_and_eaves_clear_the_wall_and_towers() -> void:
+	var settings := TownGenSettings.new()
+	for scale: float in [1.0, 0.4, 2.0]:
+		for seed_value: int in [1, 5, 7, 13, 20]:
+			var layout := layout_for(seed_value, Vector2(scale, 1.0))
+			var context := "width %.1f seed %d" % [scale, seed_value]
+			assert_eq(layout.errors, PackedStringArray(), context)
+			var wall := layout.wall_outline
+			var inner := LevelGeometry.wall_inner_face(wall)
+			var segments := LevelGeometry.wall_band_segments(wall)
+			var towers := LevelGeometry.wall_tower_polygons(wall)
+			assert_eq(towers.size(), wall.size(), context + " tower count")
+			segments.append_array(towers)
+			var circles: Array[Vector3] = []
+			for i: int in wall.size():
+				var circle := LevelGeometry.tower_circle(wall, i, inner)
+				assert_gte(circle.z, LevelGeometry.WALL_THICKNESS * LevelGeometry.TOWER_RADIUS_RATIO * 0.5,
+						context + " tower radius")
+				assert_gt(_intersection_area(towers[i], wall), 0.1, context + " tower must touch the wall band")
+				assert_lte(_intersection_area(towers[i], inner), 0.1, context + " tower crosses inner face")
+				circles.append(circle)
+			var clearance := LevelGeometry.wall_house_clearance(wall) + settings.wall_house_setback
+			for id: int in layout.buildings.size():
+				var house := layout.buildings[id]
+				var house_context := "%s house %d" % [context, id]
+				assert_lte(_outside_area(house, inner), 0.1, house_context + " crosses inner face")
+				if layout.house_kinds[id] == TownLayout.HouseKind.WALL:
+					assert_almost_eq(_outline_distance(house, wall), clearance, 0.01, house_context)
+				var clears_towers := true
+				for circle: Vector3 in circles:
+					var center := Vector2(circle.x, circle.y)
+					clears_towers = clears_towers and not Geometry2D.is_point_in_polygon(center, house) \
+							and wall_distance(house, center) >= circle.z - 0.01
+				assert_true(clears_towers, house_context + " intrudes into a tower circle")
+				var paint := LevelGeometry.house_paint_polygon(house, inner)
+				var paint_bounds := _polygon_bounds(paint)
+				var worst_footprint := 0.0
+				var worst_paint := 0.0
+				for segment: PackedVector2Array in segments:
+					if paint_bounds.intersects(_polygon_bounds(segment)):
+						worst_footprint = maxf(worst_footprint, _intersection_area(house, segment))
+						worst_paint = maxf(worst_paint, _intersection_area(paint, segment))
+				assert_lte(worst_footprint, 0.1, house_context + " footprint overlap")
+				assert_lte(worst_paint, 0.1, house_context + " paint overlap")
+
+
+func test_street_pavement_stays_inside_default_and_wide_walls() -> void:
+	for scale: float in [1.0, 2.0]:
+		for seed_value: int in [1, 5, 7, 13, 20]:
+			var settings := TownGenSettings.new()
+			settings.street_width_scale = scale
+			var layout := layout_for(seed_value) if scale == 1.0 else TownGenerator.build(settings, seed_value)
+			var pavement := LevelGeometry.street_polygons(layout.graph, layout.wall_outline)
+			assert_false(pavement.is_empty())
+			for polygon: PackedVector2Array in pavement:
+				assert_lt(_outside_area(polygon, layout.wall_outline), 0.1,
+						"seed %d scale %.1f has pavement outside the wall" % [seed_value, scale])
+
+
+func test_interior_houses_keep_a_clear_lane_around_each_parcel() -> void:
+	var settings := TownGenSettings.new()
+	var populated_seeds := 0
+	var gap := settings.interior_min_gap - 0.01
+	for seed_value: int in range(1, 11):
+		var layout := layout_for(seed_value)
+		var pavement := LevelGeometry.street_polygons(layout.graph, layout.wall_outline)
+		if layout.house_kinds.has(TownLayout.HouseKind.INTERIOR):
+			populated_seeds += 1
+		for id: int in layout.buildings.size():
+			if layout.house_kinds[id] != TownLayout.HouseKind.INTERIOR:
+				continue
+			var house := layout.buildings[id]
+			var context := "seed %d detached house %d" % [seed_value, id]
+			assert_gte(_outline_distance(house, layout.wall_outline), gap, context + " wall gap")
+			var street_gap := INF
+			for polygon: PackedVector2Array in pavement:
+				street_gap = minf(street_gap, _outline_distance(house, polygon))
+			assert_gte(street_gap, gap, context + " pavement gap")
+			var grown := Geometry2D.offset_polygon(house, Level.OBSTRUCTION_MARGIN, Geometry2D.JOIN_MITER)
+			var obstruction_gap := INF
+			for obstruction: PackedVector2Array in layout.obstructions:
+				if obstruction != grown[0]:
+					obstruction_gap = minf(obstruction_gap, _outline_distance(house, obstruction))
+			assert_gte(obstruction_gap, gap, context + " obstruction gap")
+	# Nine of the first ten seeds placed a detached house; allow two fewer.
+	assert_gte(populated_seeds, 7)
 
 
 func test_no_ring_road_runs_along_the_wall() -> void:
@@ -354,17 +468,27 @@ func test_merged_footprints_enclose_a_clockwise_yard_hole() -> void:
 	var kept := Level.single_outer_contour(contours)
 	assert_eq(kept, outer)
 	assert_false(Geometry2D.is_polygon_clockwise(kept), "kept contour must wind counter-clockwise")
+
+
+func test_obstructions_do_not_overlap_across_presets() -> void:
 	# Generated obstructions may wind either way (wall-backed houses are wound
 	# clockwise for their visual faces), but no two may share area: the bake
 	# inflates each outline by the agent radius, so overlapping inputs would
 	# double-inflate. Contours may still nest in concave pockets without touching.
-	var layout := layout_for(1)
-	for i: int in layout.obstructions.size():
-		for j: int in range(i):
-			var pieces := Geometry2D.intersect_polygons(layout.obstructions[i], layout.obstructions[j])
-			for piece: PackedVector2Array in pieces:
-				assert_lt(polygon_area(piece), 0.1,
-						"obstructions %d and %d overlap by %.2f px²" % [j, i, polygon_area(piece)])
+	for preset: Vector2 in PRESETS:
+		for seed_value: int in range(1, SEED_COUNT + 1):
+			var layout := layout_for(seed_value, preset)
+			var context := "width %.1f density %.1f seed %d" % [preset.x, preset.y, seed_value]
+			assert_eq(layout.errors, PackedStringArray(), context)
+			var boxes: Array[Rect2] = []
+			for obstruction: PackedVector2Array in layout.obstructions:
+				boxes.append(_polygon_bounds(obstruction))
+			for i: int in layout.obstructions.size():
+				for j: int in i:
+					if not boxes[i].intersects(boxes[j]):
+						continue
+					var overlap := _intersection_area(layout.obstructions[i], layout.obstructions[j])
+					assert_lte(overlap, 0.1, "%s: obstructions %d and %d overlap by %.2f px²" % [context, j, i, overlap])
 
 
 func test_baked_town_keeps_every_open_space_connected() -> void:
@@ -386,7 +510,7 @@ func test_baked_town_keeps_every_open_space_connected() -> void:
 		assert_eq(LevelChecks.check_town_navigation(level, approaches, kinds), PackedStringArray(),
 				"town must have no open space disconnected from the street")
 	level.queue_free()
-	await wait_process_frames(1)
+	await get_tree().create_timer(0.0).timeout
 
 
 func assert_max_edge_length(graph: StreetGraph, limit: float, context: String) -> void:
@@ -394,6 +518,37 @@ func assert_max_edge_length(graph: StreetGraph, limit: float, context: String) -
 		var a := graph.positions[graph.edges[2 * id]]
 		var b := graph.positions[graph.edges[2 * id + 1]]
 		assert_lte(a.distance_to(b), limit, "%s: edge %d is %.1f px" % [context, id, a.distance_to(b)])
+
+
+func _polygon_bounds(polygon: PackedVector2Array) -> Rect2:
+	var bounds := Rect2(polygon[0], Vector2.ZERO)
+	for point: Vector2 in polygon:
+		bounds = bounds.expand(point)
+	return bounds
+
+
+func _intersection_area(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var total := 0.0
+	for piece: PackedVector2Array in Geometry2D.intersect_polygons(a, b):
+		total += polygon_area(piece)
+	return total
+
+
+func _outside_area(polygon: PackedVector2Array, boundary: PackedVector2Array) -> float:
+	var total := 0.0
+	for piece: PackedVector2Array in Geometry2D.clip_polygons(polygon, boundary):
+		total += polygon_area(piece)
+	return total
+
+
+func _outline_distance(a: PackedVector2Array, b: PackedVector2Array) -> float:
+	var best := INF
+	for i: int in a.size():
+		for j: int in b.size():
+			var points := Geometry2D.get_closest_points_between_segments(
+					a[i], a[(i + 1) % a.size()], b[j], b[(j + 1) % b.size()])
+			best = minf(best, points[0].distance_squared_to(points[1]))
+	return sqrt(best)
 
 
 func _yard_rectangle(origin: Vector2, width: float, depth: float) -> PackedVector2Array:

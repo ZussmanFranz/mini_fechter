@@ -10,6 +10,8 @@ extends RefCounted
 ## drawn behind the roof instead of on top of it.
 
 const WALL_THICKNESS := 24.0
+const TOWER_CENTER_T := 0.52
+const TOWER_RADIUS_RATIO := 0.72
 const GROUND_COLOR := Color("484c49")
 const OUTSKIRTS_COLOR := Color("2e3529")
 const WALL_COLOR := Color("51454b")
@@ -23,6 +25,8 @@ const SHADOW_SHIFT := Vector2(11.0, 15.0)
 const EAVES := 1.0
 const MIN_RISE := 6.0
 const MAX_RISE := 26.0
+## Allows for mitered eaves and the roof outline stroke past the footprint.
+const HOUSE_EAVES_CLEARANCE := EAVES + 2.0
 ## Houses share this layer with a living character's visual, so the two Y-sort
 ## against each other. Corpses stay at 0, under every house.
 const HOUSE_Z_INDEX := 1
@@ -50,15 +54,16 @@ static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2
 	ground.material = _ground_material(Color("3f423d"), Color("2f312d"), 44.0, 0.24, 0.10)
 	parent.add_child(ground)
 	if graph != null:
-		_add_streets(parent, graph)
+		_add_streets(parent, graph, ground_poly)
 	var shadows := Node2D.new()
 	shadows.name = "Shadows"
 	shadows.z_index = -1
 	parent.add_child(shadows)
 	for footprint: PackedVector2Array in footprints:
 		_add_shadow(shadows, footprint)
+	var house_boundary := wall_inner_face(wall_outline) if has_organic_wall else ground_poly
 	for footprint: PackedVector2Array in footprints:
-		_add_house(parent, footprint, with_collision)
+		_add_house(parent, footprint, with_collision, house_boundary)
 	if has_organic_wall:
 		_add_curtain_wall(parent, shadows, wall_outline, with_collision)
 	else:
@@ -69,8 +74,10 @@ static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2
 				Rect2(Vector2(bounds.end.x, bounds.position.y), Vector2(WALL_THICKNESS, bounds.size.y))]:
 			_add_solid(parent, Level.rect_outline(wall), WALL_COLOR, with_collision)
 
-static func _add_streets(parent: Node2D, graph: StreetGraph) -> void:
-	var material := _ground_material(Color("5c5749"), Color("33302a"), 22.0, 0.14, 0.16)
+
+## Returns every paved contour, including components split by a concave wall.
+static func street_polygons(graph: StreetGraph, ground: PackedVector2Array) -> Array[PackedVector2Array]:
+	var polygons: Array[PackedVector2Array] = []
 	var node_radii := PackedFloat32Array()
 	node_radii.resize(graph.get_node_count())
 	for edge: int in graph.widths.size():
@@ -82,11 +89,8 @@ static func _add_streets(parent: Node2D, graph: StreetGraph) -> void:
 		node_radii[ia] = maxf(node_radii[ia], half)
 		node_radii[ib] = maxf(node_radii[ib], half)
 		var normal := (b - a).normalized().orthogonal() * half
-		var road := Polygon2D.new()
-		road.polygon = PackedVector2Array([a + normal, b + normal, b - normal, a - normal])
-		road.material = material
-		road.z_index = -2
-		parent.add_child(road)
+		var quad := PackedVector2Array([a + normal, b + normal, b - normal, a - normal])
+		polygons.append_array(Geometry2D.intersect_polygons(quad, ground))
 	for id: int in graph.get_node_count():
 		var radius := node_radii[id]
 		if radius <= 0.0:
@@ -94,14 +98,23 @@ static func _add_streets(parent: Node2D, graph: StreetGraph) -> void:
 		var is_plaza := graph.kinds[id] == StreetGraph.Kind.SQUARE
 		if is_plaza:
 			radius += StreetGraph.PLAZA_APRON
-		var cap := Polygon2D.new()
-		cap.polygon = _circle_poly(graph.positions[id], radius, 12 if is_plaza else 10)
-		cap.material = material
-		cap.z_index = -2
-		parent.add_child(cap)
+		var cap := _circle_poly(graph.positions[id], radius, 12 if is_plaza else 10)
+		polygons.append_array(Geometry2D.intersect_polygons(cap, ground))
+	return polygons
 
-static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
-		wall_outline: PackedVector2Array, with_collision: bool) -> void:
+
+static func _add_streets(parent: Node2D, graph: StreetGraph, ground: PackedVector2Array) -> void:
+	var material := _ground_material(Color("5c5749"), Color("33302a"), 22.0, 0.14, 0.16)
+	for polygon: PackedVector2Array in street_polygons(graph, ground):
+		var pavement := Polygon2D.new()
+		pavement.polygon = polygon
+		pavement.material = material
+		pavement.z_index = -2
+		parent.add_child(pavement)
+
+
+## Returns the inward wall-band vertices, indexed by the outer outline.
+static func wall_outer_ring(wall_outline: PackedVector2Array) -> PackedVector2Array:
 	var count := wall_outline.size()
 	var orientation := 1.0 if _signed_area(wall_outline) >= 0.0 else -1.0
 	var outer_ring := PackedVector2Array()
@@ -111,7 +124,7 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 		var next := wall_outline[(i + 1) % count]
 		var e0 := (curr - prev).normalized()
 		var e1 := (next - curr).normalized()
-		# For CW (orientation > 0) on Y-down screen coords, outward normal is right.orthogonal() * -1
+		# Positive signed area is clockwise in Y-down coordinates; flip the normal inward.
 		var n0 := e0.orthogonal() * (-orientation)
 		var n1 := e1.orthogonal() * (-orientation)
 		var bisector := n0 + n1
@@ -122,14 +135,82 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 		var denom := maxf(0.45, bisector.dot(n0))
 		var miter := minf(WALL_THICKNESS / denom, WALL_THICKNESS * 1.8)
 		outer_ring.append(curr + bisector * miter)
+	return outer_ring
+
+
+## Returns the face that borders buildable land, indexed like the wall outline.
+static func wall_inner_face(wall_outline: PackedVector2Array) -> PackedVector2Array:
+	return wall_outer_ring(wall_outline)
+
+
+## Returns the tower envelope as center (xy) and radius (z).
+static func tower_circle(wall_outline: PackedVector2Array, vertex: int, inner_face: PackedVector2Array) -> Vector3:
+	var outer := wall_outline[vertex]
+	var inner := inner_face[vertex]
+	var center := outer.lerp(inner, TOWER_CENTER_T)
+	var radius := WALL_THICKNESS * TOWER_RADIUS_RATIO
+	if _distance_to_inner_face(center, inner_face) < radius:
+		radius = clampf(_distance_to_inner_face(outer, inner_face), radius * 0.5, radius)
+		var low := 0.0
+		var high := TOWER_CENTER_T
+		# Keep the closest fitting point to the original center on the miter.
+		for step: int in 16:
+			var t := (low + high) * 0.5
+			if _distance_to_inner_face(outer.lerp(inner, t), inner_face) >= radius:
+				low = t
+			else:
+				high = t
+		center = outer.lerp(inner, low)
+	return Vector3(center.x, center.y, radius)
+
+
+## Adds the largest wall miter, the largest tower reach past the inner face,
+## and HOUSE_EAVES_CLEARANCE so even mitered roof paint clears the wall.
+static func wall_house_clearance(wall_outline: PackedVector2Array) -> float:
+	var inner_face := wall_inner_face(wall_outline)
+	var miter := 0.0
+	var tower_reach := 0.0
+	for i: int in wall_outline.size():
+		miter = maxf(miter, wall_outline[i].distance_to(inner_face[i]))
+		var circle := tower_circle(wall_outline, i, inner_face)
+		var center := Vector2(circle.x, circle.y)
+		tower_reach = maxf(tower_reach, circle.z - _distance_to_inner_face(center, inner_face))
+	return miter + tower_reach + HOUSE_EAVES_CLEARANCE
+
+
+## Returns the wall-band quads used for drawing, collision and navigation.
+static func wall_band_segments(wall_outline: PackedVector2Array) -> Array[PackedVector2Array]:
+	var inner_face := wall_inner_face(wall_outline)
+	var segments: Array[PackedVector2Array] = []
+	for i: int in wall_outline.size():
+		var j := (i + 1) % wall_outline.size()
+		segments.append(PackedVector2Array([wall_outline[i], wall_outline[j], inner_face[j], inner_face[i]]))
+	return segments
+
+
+## Returns one render polygon for every tower.
+static func wall_tower_polygons(wall_outline: PackedVector2Array) -> Array[PackedVector2Array]:
+	var inner_face := wall_inner_face(wall_outline)
+	var towers: Array[PackedVector2Array] = []
+	for i: int in wall_outline.size():
+		var circle := tower_circle(wall_outline, i, inner_face)
+		towers.append(_circle_poly(Vector2(circle.x, circle.y), circle.z, 10))
+	return towers
+
+
+static func _distance_to_inner_face(point: Vector2, inner_face: PackedVector2Array) -> float:
+	var distance := INF
+	for i: int in inner_face.size():
+		var nearest := Geometry2D.get_closest_point_to_segment(point,
+				inner_face[i], inner_face[(i + 1) % inner_face.size()])
+		distance = minf(distance, point.distance_squared_to(nearest))
+	return sqrt(distance) * (-1.0 if Geometry2D.is_point_in_polygon(point, inner_face) else 1.0)
+
+
+static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
+		wall_outline: PackedVector2Array, with_collision: bool) -> void:
 	var wall_rise := Vector2(0.0, -14.0)
-	for i: int in count:
-		var j := (i + 1) % count
-		var a_in := wall_outline[i]
-		var b_in := wall_outline[j]
-		var b_out := outer_ring[j]
-		var a_out := outer_ring[i]
-		var segment := PackedVector2Array([a_in, b_in, b_out, a_out])
+	for segment: PackedVector2Array in wall_band_segments(wall_outline):
 		_add_shadow(shadows, segment)
 		if with_collision:
 			var body := StaticBody2D.new()
@@ -142,7 +223,7 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 			obstacle.vertices = segment
 			body.add_child(obstacle)
 			parent.add_child(body)
-		var box := Rect2(a_in, Vector2.ZERO).expand(b_in).expand(a_out).expand(b_out)
+		var box := _footprint_bounds(segment)
 		var anchor := Vector2(0.0, box.end.y)
 		var shift := -anchor
 		var host := _house_host(parent, anchor)
@@ -162,9 +243,7 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 		outline.default_color = EDGE_COLOR
 		outline.antialiased = true
 		visual.add_child(outline)
-	for i: int in count:
-		var center := wall_outline[i].lerp(outer_ring[i], 0.52)
-		var tower := _circle_poly(center, WALL_THICKNESS * 0.72, 10)
+	for tower: PackedVector2Array in wall_tower_polygons(wall_outline):
 		_add_shadow(shadows, tower)
 		var tower_rise := Vector2(0.0, -22.0)
 		var max_y := tower[0].y
@@ -219,15 +298,54 @@ static func _add_shadow(parent: Node2D, footprint: PackedVector2Array) -> void:
 	shadow.color = SHADOW_COLOR
 	parent.add_child(shadow)
 
-static func _add_house(parent: Node2D, footprint: PackedVector2Array, with_collision: bool) -> void:
-	if footprint.size() < 3:
-		return
+## Returns the convex envelope of the footprint and the rendered roof outline.
+static func house_paint_polygon(footprint: PackedVector2Array, boundary: PackedVector2Array) -> PackedVector2Array:
+	var points := footprint.duplicate()
+	points.append_array(house_roof_outline(footprint, boundary))
+	var hull := Geometry2D.convex_hull(points)
+	hull.resize(hull.size() - 1) # Geometry2D repeats the first vertex.
+	return hull
+
+
+## Returns the roof outline at its final painted position.
+static func house_roof_outline(footprint: PackedVector2Array, boundary: PackedVector2Array) -> PackedVector2Array:
+	var roof := _inflated(footprint)
+	var height := _roof_height(roof, boundary, _footprint_bounds(footprint).size)
+	return footprint if height < 0.0 else _shifted(roof, Vector2(0.0, -height))
+
+
+static func _roof_height(roof: PackedVector2Array, boundary: PackedVector2Array, size: Vector2) -> float:
+	var height := clampf(minf(size.x, size.y) * 0.22, MIN_RISE, MAX_RISE)
+	# Preserve full lift away from walls. Clip against the inner wall face so
+	# northward lift cannot paint over the band. Check the sweep as a concave
+	# boundary can cut across a facade even when both ends fit.
+	var rim := Geometry2D.offset_polygon(roof, 1.0, Geometry2D.JOIN_MITER)
+	if not rim.is_empty():
+		while height > 0.0 and not _roof_fits(boundary, rim[0], height):
+			height = maxf(0.0, height - 1.0)
+		if height == 0.0 and not _roof_fits(boundary, rim[0], height):
+			return -1.0
+	return height
+
+
+static func _footprint_bounds(footprint: PackedVector2Array) -> Rect2:
 	var box := Rect2(footprint[0], Vector2.ZERO)
 	for point: Vector2 in footprint:
 		box = box.expand(point)
-	var rise := Vector2(0.0, -clampf(minf(box.size.x, box.size.y) * 0.22, MIN_RISE, MAX_RISE))
+	return box
+
+
+static func _add_house(parent: Node2D, footprint: PackedVector2Array, with_collision: bool,
+		boundary: PackedVector2Array) -> void:
+	if footprint.size() < 3:
+		return
+	var box := _footprint_bounds(footprint)
 	var roof_color := _roof_color(footprint)
 	var roof := _inflated(footprint)
+	var height := _roof_height(roof, boundary, box.size)
+	if height < 0.0:
+		roof = footprint
+	var rise := Vector2(0.0, -maxf(0.0, height))
 	# Anchor the house on the south edge of its footprint: the Y-sort key is the
 	# node origin, and that edge is where a character passes in front of it.
 	var anchor := Vector2(0.0, box.end.y)
@@ -240,6 +358,8 @@ static func _add_house(parent: Node2D, footprint: PackedVector2Array, with_colli
 	host.add_child(visual)
 	_add_walls(visual, _shifted(footprint, offset), rise, roof_color)
 	_add_slopes(visual, _shifted(roof, offset), rise, roof_color)
+	if height == 0.0 and roof == footprint:
+		return
 	var outline := Line2D.new()
 	outline.points = _shifted(_shifted(roof, offset), rise)
 	outline.closed = true
@@ -247,6 +367,15 @@ static func _add_house(parent: Node2D, footprint: PackedVector2Array, with_colli
 	outline.default_color = EDGE_COLOR
 	outline.antialiased = true
 	visual.add_child(outline)
+
+
+static func _roof_fits(ground: PackedVector2Array, rim: PackedVector2Array, height: float) -> bool:
+	var sweep := rim.duplicate()
+	sweep.append_array(_shifted(rim, Vector2(0.0, -height)))
+	var hull := Geometry2D.convex_hull(sweep)
+	hull.resize(hull.size() - 1) # Geometry2D repeats the first vertex.
+	return Geometry2D.clip_polygons(hull, ground).is_empty()
+
 
 static func _house_host(parent: Node2D, anchor: Vector2) -> Node2D:
 	var host := Node2D.new()

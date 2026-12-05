@@ -111,7 +111,7 @@ const MIN_DENSITY_SCALE := 0.2
 # === Houses ===
 
 ## Changes frontage and wall rows: sparser gaps below 1, deeper houses and a second row above 1.
-## Does not control the share of residual courtyard parcels reserved for infill.
+## Does not control yard-row infill. Scales the placement chance for detached interior houses.
 @export_range(MIN_DENSITY_SCALE, 2.0, 0.05) var density_scale := 1.0
 ## Maximum depth multiplier at density 2.0; rows still respect passage clearance.
 @export_range(1.0, 3.0, 0.05) var dense_depth_multiplier := 3.0
@@ -125,6 +125,8 @@ const MIN_DENSITY_SCALE := 0.2
 @export_range(40.0, 140.0, 2.0) var house_depth_max := 84.0
 ## Gap between a street edge and the house front, in pixels.
 @export_range(0.0, 16.0, 1.0) var front_setback := 4.0
+## Extra setback beyond the clearance derived from the wall band, towers and eaves.
+@export_range(0.0, 32.0, 1.0) var wall_house_setback := 0.0
 ## Fraction of eligible residual courtyard parcels to fill, after density sets the row pattern.
 @export_range(0.0, 1.0, 0.05) var courtyard_fill := 0.5
 ## Minimum open gap between rows and walls, in pixels.
@@ -134,7 +136,21 @@ const MIN_DENSITY_SCALE := 0.2
 ## Offset along a frontage between attempts to find a buildable row, in pixels.
 @export_range(2.0, 20.0, 1.0) var frontage_search_step := 8.0
 
+@export_group("Interior houses")
+## Allows detached houses in street-linked interior land.
+@export var are_interior_houses_enabled := true
+## Probability per eligible slot, scaled by density_scale cubed and capped at 1.
+## Sparse towns leave most parcels open even though their shorter rows leave more eligible land.
+@export_range(0.0, 1.0, 0.05) var interior_fill := 0.5
+## Minimum width of the open loop around a detached house, in pixels.
+@export_range(MIN_STREET_WIDTH, 200.0, 1.0) var interior_min_gap := MIN_STREET_WIDTH
+## Minimum area of the street-linked parcel available to a detached house, in px².
+@export_range(1380.0, 50000.0, 100.0) var interior_min_parcel_area := 7200.0
+## Maximum detached houses in one block.
+@export_range(1, 8) var interior_max_per_block := 2
 
+
+## Returns validation errors for settings, including values set outside the inspector.
 func get_errors() -> PackedStringArray:
 	if town_size.x < 360 or town_size.y < 360 or town_size.x > 6000 or town_size.y > 6000:
 		return PackedStringArray(["Town sides must be between 360 and 6000 px."])
@@ -146,6 +162,7 @@ func get_errors() -> PackedStringArray:
 	if not (density_scale >= MIN_DENSITY_SCALE and density_scale <= 2.0 \
 			and dense_depth_multiplier >= 1.0 and dense_depth_multiplier <= 3.0 \
 			and front_setback >= 0.0 and front_setback <= 16.0 \
+			and wall_house_setback >= 0.0 and wall_house_setback <= 32.0 \
 			and courtyard_fill >= 0.0 and courtyard_fill <= 1.0 \
 			and min_courtyard_width >= MIN_STREET_WIDTH and min_courtyard_width <= 200.0 \
 			and sparse_row_gap >= 0.0 and sparse_row_gap <= 160.0 \
@@ -162,6 +179,12 @@ func get_errors() -> PackedStringArray:
 		return PackedStringArray(["Minimum house depth must be below maximum house depth."])
 	if min_block_depth < house_depth_max + 20.0:
 		return PackedStringArray(["Minimum block depth must exceed the deepest house by at least 20 px."])
+	if not (interior_fill >= 0.0 and interior_fill <= 1.0 \
+			and interior_min_gap >= MIN_STREET_WIDTH and interior_min_gap <= 200.0 \
+			and interior_min_parcel_area >= house_frontage_min * house_depth_min \
+			and interior_min_parcel_area <= 50000.0 \
+			and interior_max_per_block >= 1 and interior_max_per_block <= 8):
+		return PackedStringArray(["Interior house fill, spacing, parcel area, or count is out of range."])
 	if not (min_block_area >= house_frontage_min * house_depth_min and min_block_area <= 50000.0):
 		return PackedStringArray(["Minimum block area must fit a house and be at most 50000 px²."])
 	if not (max_block_depth > min_block_depth and max_block_depth <= 500.0):

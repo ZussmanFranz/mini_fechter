@@ -58,13 +58,15 @@ static func build(layout: TownLayout, settings: TownGenSettings, rng: RandomNumb
 			_place_rows(layout, blocks, settings, a + inward * setback, along, inward,
 					a.distance_to(b), depth, row_gap, TownLayout.HouseKind.FRONT, -1, front_rows)
 
-	var wall := layout.wall_outline
-	for id: int in wall.size():
-		var a := wall[id]
-		var b := wall[(id + 1) % wall.size()]
-		var along := a.direction_to(b)
-		_place_rows(layout, blocks, settings, a, along, -along.orthogonal(),
-				a.distance_to(b), depth, row_gap, TownLayout.HouseKind.WALL, id, front_rows)
+	layout.wall_house_clearance = LevelGeometry.wall_house_clearance(layout.wall_outline) + settings.wall_house_setback
+	_place_wall_rows(layout, blocks, settings, depth, row_gap, front_rows)
+
+	var reserved: Array[PackedVector2Array] = []
+	if settings.are_interior_houses_enabled and settings.interior_fill > 0.0 and settings.density_scale > 1.0:
+		# Reserve detached parcels before extra rows consume the remaining land.
+		# Publish the reserved houses only after all regular rows are placed.
+		for block: Block in blocks:
+			reserved.append_array(_interior_parcels(layout, settings, rng, block))
 
 	if settings.density_scale > 1.0:
 		for row: FrontRow in front_rows:
@@ -90,13 +92,24 @@ static func build(layout: TownLayout, settings: TownGenSettings, rng: RandomNumb
 		_place_rows(layout, blocks, settings, origin, row.along, row.inward,
 				row.width, settings.house_depth_min, lane_gap, TownLayout.HouseKind.INFILL)
 
+	if settings.are_interior_houses_enabled and settings.interior_fill > 0.0 and settings.density_scale <= 1.0:
+		for block: Block in blocks:
+			reserved.append_array(_interior_parcels(layout, settings, rng, block))
+	if depth > settings.house_depth_min:
+		# Fit shallow wall houses only on frontage left after the regular rows and
+		# detached parcels have claimed space for their lanes.
+		_place_wall_rows(layout, blocks, settings, settings.house_depth_min, row_gap, [])
+	for house: PackedVector2Array in reserved:
+		layout.buildings.append(house)
+		layout.house_kinds.append(TownLayout.HouseKind.INTERIOR)
+
 	var footprint_before_fill := _footprint_area(layout.buildings)
 	for block: Block in blocks:
-		layout.off_street_area_before_fill += _open_land(block)
-		_absorb_slivers(layout, settings, block)
-		layout.off_street_area_after_fill += _open_land(block)
-		for outline: PackedVector2Array in block.obstructions:
-			layout.obstructions.append(outline)
+		layout.obstructions.append_array(block.obstructions)
+	for block: Block in blocks:
+		var open_area := _open_land(block)
+		layout.off_street_area_before_fill += open_area
+		layout.off_street_area_after_fill += open_area - _absorb_slivers(layout, settings, block)
 	# Fill must be bake-only: the footprints it was measured against stay exact.
 	layout.off_street_footprint_loss = footprint_before_fill - _footprint_area(layout.buildings)
 
@@ -108,16 +121,13 @@ static func _footprint_area(buildings: Array[PackedVector2Array]) -> float:
 	return total
 
 
-## Land inside the block that the obstructions leave open, in px². Uses the
-## same subtraction the sliver pass uses, so both sides of the measurement
-## share one mask.
+## Land inside the block that the non-overlapping obstructions leave open.
+## Measure the covered area directly so interior holes count as occupied.
 static func _open_land(block: Block) -> float:
-	var pieces: Array[PackedVector2Array] = [block.outline]
+	var total := absf(_area(block.outline))
 	for obstruction: PackedVector2Array in block.obstructions:
-		pieces = _subtract(pieces, obstruction)
-	var total := 0.0
-	for piece: PackedVector2Array in pieces:
-		total += absf(_area(piece))
+		for covered: PackedVector2Array in Geometry2D.intersect_polygons(block.outline, obstruction):
+			total -= _area(covered)
 	return total
 
 
@@ -125,10 +135,37 @@ static func _open_land(block: Block) -> float:
 ## block's bake outline. Open land must also keep the 44 px floor after it is
 ## reopened, or the navmesh would carve a narrow slot. Building footprints, and
 ## so coverage, are unchanged.
-static func _absorb_slivers(layout: TownLayout, settings: TownGenSettings, block: Block) -> void:
+static func _absorb_slivers(layout: TownLayout, settings: TownGenSettings, block: Block) -> float:
 	var pieces: Array[PackedVector2Array] = [block.outline]
 	for obstruction: PackedVector2Array in block.obstructions:
 		pieces = _subtract(pieces, obstruction)
+	var filled := pieces
+	for area: PackedVector2Array in _street_linked_land(layout, settings, pieces):
+		filled = _subtract(filled, area)
+	var filled_area := 0.0
+	for sliver: PackedVector2Array in filled:
+		if _area(sliver) <= AREA_EPSILON:
+			continue
+		# Simplification can move a shared edge into another obstruction. Clip the
+		# final shape, including against obstructions from neighboring blocks.
+		var candidates: Array[PackedVector2Array] = [_remove_collinear(sliver)]
+		for obstruction: PackedVector2Array in layout.obstructions:
+			if not _bounds(sliver).intersects(_bounds(obstruction)):
+				continue
+			candidates = _subtract(candidates, obstruction)
+		for candidate: PackedVector2Array in candidates:
+			# Clipping along the wall can leave a zero-width retraced edge.
+			candidate = _remove_clipping_spikes(candidate)
+			var area := _area(candidate)
+			if area > AREA_EPSILON:
+				# Keep fill separate: the house union drops holes and can seal open yards.
+				layout.obstructions.append(candidate)
+				filled_area += area
+	return filled_area
+
+
+static func _street_linked_land(layout: TownLayout, settings: TownGenSettings,
+		pieces: Array[PackedVector2Array]) -> Array[PackedVector2Array]:
 	var radius := TownGenSettings.MIN_STREET_WIDTH * 0.5
 	var walkable: Array[PackedVector2Array] = []
 	for piece: PackedVector2Array in pieces:
@@ -153,14 +190,10 @@ static func _absorb_slivers(layout: TownLayout, settings: TownGenSettings, block
 				continue
 			open[next] = true
 			queue.append(next)
-	var filled: Array[PackedVector2Array] = pieces.duplicate()
-	for id: int in walkable.size():
-		if open[id]:
-			filled = _subtract(filled, walkable[id])
-	for sliver: PackedVector2Array in filled:
-		if absf(_area(sliver)) > AREA_EPSILON:
-			# Keep fill separate: the house union drops holes and can seal open yards.
-			block.obstructions.append(_remove_collinear(sliver))
+	var linked: Array[PackedVector2Array] = []
+	for id: int in queue:
+		linked.append(walkable[id])
+	return linked
 
 
 static func _overlap(a: PackedVector2Array, b: PackedVector2Array) -> bool:
@@ -267,11 +300,12 @@ static func _cut_blocks(layout: TownLayout, settings: TownGenSettings) -> Array[
 	return blocks
 
 
+## Returns standalone outer contours only. A cutter enclosed by a piece leaves
+## a clockwise hole boundary here, so consumers must account for its area separately.
 static func _subtract(pieces: Array[PackedVector2Array], cutter: PackedVector2Array) -> Array[PackedVector2Array]:
 	var remainder: Array[PackedVector2Array] = []
 	for piece: PackedVector2Array in pieces:
 		for contour: PackedVector2Array in Geometry2D.clip_polygons(piece, cutter):
-			# Match the house merge winding rule: only outer contours are pieces.
 			# Never treat a hole boundary as a standalone land polygon.
 			if not Geometry2D.is_polygon_clockwise(contour) and absf(_area(contour)) > AREA_EPSILON:
 				remainder.append(contour)
@@ -279,6 +313,68 @@ static func _subtract(pieces: Array[PackedVector2Array], cutter: PackedVector2Ar
 
 
 # === Rows ===
+
+static func _interior_parcels(layout: TownLayout, settings: TownGenSettings,
+		rng: RandomNumberGenerator, block: Block) -> Array[PackedVector2Array]:
+	var houses: Array[PackedVector2Array] = []
+	var pieces: Array[PackedVector2Array] = [block.outline]
+	for obstruction: PackedVector2Array in block.obstructions:
+		pieces = _subtract(pieces, obstruction)
+	var parcels := _street_linked_land(layout, settings, pieces)
+	var chance := minf(1.0, settings.interior_fill * pow(settings.density_scale, 3.0))
+	# Leave an entire loop in the land retained by the sliver pass. The extra
+	# pixels preserve the loop after obstruction inflation and morphological opening.
+	var gap := settings.interior_min_gap + 2.0 * (SLIVER_MARGIN + OBSTRUCTION_MARGIN)
+	var width := settings.house_frontage_min
+	var depth := settings.house_depth_min
+	var step := 0.25 * minf(width, depth)
+	var candidates: Array[Vector2] = []
+	for parcel: PackedVector2Array in parcels:
+		if _area(parcel) < settings.interior_min_parcel_area:
+			continue
+		for core: PackedVector2Array in Geometry2D.offset_polygon(parcel, -gap, Geometry2D.JOIN_MITER):
+			var box := _bounds(core)
+			var y := box.position.y
+			while y + depth <= box.end.y:
+				var x := box.position.x
+				while x + width <= box.end.x:
+					var start := Vector2(x, y)
+					var house := _rectangle(start, Vector2.RIGHT, Vector2.DOWN, width, depth)
+					if Geometry2D.clip_polygons(house, core).is_empty():
+						candidates.append(start)
+					x += step
+				y += step
+	var blocks: Array[Block] = [block]
+	for slot: int in settings.interior_max_per_block:
+		if candidates.is_empty():
+			break
+		if rng.randf() >= chance:
+			continue
+		while not candidates.is_empty():
+			var index := rng.randi_range(0, candidates.size() - 1)
+			var start := candidates[index]
+			candidates[index] = candidates[-1]
+			candidates.pop_back()
+			var house := _rectangle(start, Vector2.RIGHT, Vector2.DOWN, width, depth)
+			if _fit(layout, blocks, settings, house, gap, TownLayout.HouseKind.INTERIOR, -1) == block:
+				var grown := Geometry2D.offset_polygon(house, OBSTRUCTION_MARGIN, Geometry2D.JOIN_MITER)
+				block.obstructions.append(grown[0])
+				houses.append(house)
+				break
+	return houses
+
+
+static func _place_wall_rows(layout: TownLayout, blocks: Array[Block], settings: TownGenSettings,
+		depth: float, row_gap: float, rows: Array[FrontRow]) -> void:
+	var wall := layout.wall_outline
+	for id: int in wall.size():
+		var a := wall[id]
+		var b := wall[(id + 1) % wall.size()]
+		var along := a.direction_to(b)
+		var inward := -along.orthogonal()
+		_place_rows(layout, blocks, settings, a + inward * layout.wall_house_clearance, along, inward,
+				a.distance_to(b), depth, row_gap, TownLayout.HouseKind.WALL, id, rows)
+
 
 static func _place_rows(layout: TownLayout, blocks: Array[Block], settings: TownGenSettings,
 		origin: Vector2, along: Vector2, inward: Vector2, run: float, depth: float, gap: float,
@@ -426,12 +522,14 @@ static func _fit(layout: TownLayout, blocks: Array[Block], settings: TownGenSett
 				and not _separated(row, obstruction, gap + 2.0 * OBSTRUCTION_MARGIN):
 			return null
 	var wall := layout.wall_outline
+	var wall_gap := gap if kind != TownLayout.HouseKind.WALL else layout.wall_house_clearance
 	for id: int in wall.size():
 		if id == wall_edge:
 			continue
-		if _edge_distance(row, wall[id], wall[(id + 1) % wall.size()]) < gap:
+		if _edge_distance(row, wall[id], wall[(id + 1) % wall.size()]) < wall_gap - STREET_TOLERANCE:
 			return null
-	if not _clear_of_streets(layout, settings, row):
+	var street_gap := gap if kind == TownLayout.HouseKind.INTERIOR else settings.front_setback
+	if not _clear_of_streets(layout, row, street_gap):
 		return null
 	if kind == TownLayout.HouseKind.INFILL and keep_street_gap:
 		var graph := layout.graph
@@ -449,8 +547,7 @@ static func _fit(layout: TownLayout, blocks: Array[Block], settings: TownGenSett
 ## center line or junction disc. A street-front row's frontage sits exactly on
 ## that limit, so allow round-off only. The junction radius is the real street
 ## clearance, not the circumscribed cutter.
-static func _clear_of_streets(layout: TownLayout, settings: TownGenSettings,
-		row: PackedVector2Array) -> bool:
+static func _clear_of_streets(layout: TownLayout, row: PackedVector2Array, gap: float) -> bool:
 	var graph := layout.graph
 	var box := _bounds(row)
 	var radii := PackedFloat32Array()
@@ -463,14 +560,14 @@ static func _clear_of_streets(layout: TownLayout, settings: TownGenSettings,
 		var half := graph.widths[id] * 0.5
 		radii[from] = maxf(radii[from], half)
 		radii[to] = maxf(radii[to], half)
-		var radius := half + settings.front_setback
+		var radius := half + gap
 		if box.intersects(Rect2(a, Vector2.ZERO).expand(b).grow(radius)) \
 				and (Geometry2D.is_point_in_polygon(a, row) or Geometry2D.is_point_in_polygon(b, row) \
 				or _edge_distance(row, a, b) < radius - STREET_TOLERANCE):
 			return false
 	for id: int in graph.positions.size():
 		var point := graph.positions[id]
-		var radius := _node_radius(graph, id, radii[id]) + settings.front_setback
+		var radius := _node_radius(graph, id, radii[id]) + gap
 		if box.grow(radius).has_point(point) \
 				and (Geometry2D.is_point_in_polygon(point, row) \
 				or _point_distance(row, point) < radius - STREET_TOLERANCE):
@@ -554,6 +651,20 @@ static func _area(poly: PackedVector2Array) -> float:
 	for i: int in poly.size():
 		sum += (poly[i] - poly[0]).cross(poly[(i + 1) % poly.size()] - poly[0])
 	return sum * 0.5
+
+
+static func _remove_clipping_spikes(polygon: PackedVector2Array) -> PackedVector2Array:
+	var i := 0
+	while i < polygon.size() and polygon.size() >= 5:
+		var tip := (i + 1) % polygon.size()
+		var next := (i + 2) % polygon.size()
+		if polygon[i].distance_to(polygon[next]) <= Level.MERGE_EPSILON:
+			polygon.remove_at(maxi(tip, next))
+			polygon.remove_at(mini(tip, next))
+			i = 0
+		else:
+			i += 1
+	return polygon
 
 
 static func _remove_collinear(polygon: PackedVector2Array) -> PackedVector2Array:

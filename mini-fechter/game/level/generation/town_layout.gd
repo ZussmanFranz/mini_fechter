@@ -2,10 +2,12 @@
 class_name TownLayout
 extends RefCounted
 
-enum HouseKind { FRONT, WALL, INFILL }
+enum HouseKind { FRONT, WALL, INFILL, INTERIOR }
 
 var bounds: Rect2
 var wall_outline := PackedVector2Array()
+## Distance from the outer wall outline used to place wall-backed houses.
+var wall_house_clearance := 0.0
 var graph := StreetGraph.new()
 var buildings: Array[PackedVector2Array] = []
 ## Classification parallel to buildings. Street-front houses are placed first.
