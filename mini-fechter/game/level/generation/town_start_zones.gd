@@ -2,6 +2,12 @@
 class_name TownStartZones
 extends RefCounted
 
+## Allows for the straight-line spacing loss when two fighters straddle a bend.
+const BEND_SPACING_MARGIN := 2.0
+
+
+# === Build ===
+
 static func build(layout: TownLayout, settings: TownGenSettings) -> void:
 	var graph := layout.graph
 	if layout.anchor_nodes.size() != 2 or layout.anchor_nodes.has(-1):
@@ -30,32 +36,50 @@ static func build(layout: TownLayout, settings: TownGenSettings) -> void:
 	if layout.errors.is_empty():
 		layout.start_zones = zones
 
+
+# === Spawn Points ===
+
 static func _place(graph: StreetGraph, anchor: int, toward: int, count: int) -> StartZone:
 	var zone := StartZone.new()
-	var center := graph.positions[anchor]
-	zone.facing = center.direction_to(graph.positions[toward])
-	zone.spawn_points.append(center)
-	var neighbors := graph.get_neighbors(anchor)
-	var spacing := StartZone.MIN_SPAWN_SPACING + 2.0
-	var ring := spacing
+	zone.facing = graph.positions[anchor].direction_to(graph.positions[toward])
+	zone.spawn_points.append(graph.positions[anchor])
+	var spacing := StartZone.MIN_SPAWN_SPACING + BEND_SPACING_MARGIN
+	var previous := anchor
+	var current := toward
+	var visited: Dictionary[int, bool] = {anchor: true}
+	var remaining := spacing
 	while zone.spawn_points.size() < count:
-		var advanced := false
-		for id: int in neighbors:
-			var edge := graph.positions[id] - center
-			if ring > edge.length():
-				continue
-			advanced = true
-			var point := center + edge.normalized() * ring
-			var clear := true
-			for existing: Vector2 in zone.spawn_points:
-				if existing.distance_to(point) < StartZone.MIN_SPAWN_SPACING:
-					clear = false
-					break
-			if clear:
-				zone.spawn_points.append(point)
-				if zone.spawn_points.size() == count:
-					return zone
-		if not advanced:
+		if visited.has(current):
 			return null
-		ring += spacing
+		visited[current] = true
+		var from := graph.positions[previous]
+		var to := graph.positions[current]
+		var length := from.distance_to(to)
+		while remaining <= length:
+			zone.spawn_points.append(from.lerp(to, remaining / length))
+			if zone.spawn_points.size() == count:
+				return zone
+			remaining += spacing
+		remaining -= length
+		var next := _continue(graph, previous, current)
+		if next < 0:
+			return null
+		previous = current
+		current = next
 	return zone
+
+
+## Picks the outgoing edge that straightest continues the artery, so spawns stay
+## on one street rather than fanning into cross streets.
+static func _continue(graph: StreetGraph, previous: int, current: int) -> int:
+	var incoming := graph.positions[previous].direction_to(graph.positions[current])
+	var best := -1
+	var best_dot := -INF
+	for next: int in graph.get_neighbors(current):
+		if next == previous:
+			continue
+		var dot := incoming.dot(graph.positions[current].direction_to(graph.positions[next]))
+		if dot > best_dot:
+			best_dot = dot
+			best = next
+	return best
