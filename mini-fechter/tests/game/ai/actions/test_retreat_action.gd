@@ -56,6 +56,21 @@ func test_path_is_unsafe_when_it_passes_a_threat() -> void:
 	var path := PackedVector2Array([Vector2(60, 0), Vector2(30, 0), Vector2(100, 0)])
 	assert_false(RetreatAction.is_path_safe(path, my, threat))
 
+func test_fallback_escape_directions_point_sideways_from_pinch() -> void:
+	var dirs := RetreatAction.fallback_escape_directions(
+			Vector2.ZERO, [Vector2(20, 0), Vector2(-20, 0)])
+	assert_eq(dirs.size(), 2)
+	assert_almost_eq(absf(dirs[0].y), 1.0, 0.001)
+	assert_almost_eq(dirs[0] + dirs[1], Vector2.ZERO, Vector2(0.001, 0.001))
+
+
+func test_path_safety_ignores_start_snap_and_respects_tolerance() -> void:
+	var my := Vector2(60, 0)
+	var threat: Array[Vector2] = [Vector2.ZERO]
+	# Start vertex snapped 2 px closer; second point dips 8 px closer (within 12 px tolerance).
+	var path := PackedVector2Array([Vector2(58, 0), Vector2(52, 10), Vector2(120, 0)])
+	assert_true(RetreatAction.is_path_safe(path, my, threat, 12.0))
+	assert_false(RetreatAction.is_path_safe(path, my, threat, 4.0))
 
 # === cost ===
 

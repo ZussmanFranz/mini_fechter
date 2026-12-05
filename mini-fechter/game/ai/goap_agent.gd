@@ -114,12 +114,12 @@ func tick(delta: float) -> void:
 	if not _is_running:
 		return
 	_clock += delta
+	_decay_hit_shock(delta)
 	_think_left -= delta
 	var urgent := _pending_reason != &"" and _can_interrupt()
 	if _think_left <= 0.0 or urgent:
 		think()
 	_tick_current_action(delta)
-
 
 # === Thinking ===
 
@@ -178,6 +178,10 @@ func get_last_replan_reason() -> StringName:
 ## Recent replans, oldest first: "time reason plan".
 func get_replan_log() -> Array[String]:
 	return _replan_log.duplicate()
+
+## Own time advanced by tick(); stands still during the tactical pause.
+func get_clock() -> float:
+	return _clock
 
 
 # === Private: thinking ===
@@ -286,6 +290,13 @@ func _check_fact_is_sensed(key: StringName, user: String) -> void:
 	push_warning("GoapAgent '%s': fact '%s' needed by %s is written by no sensor."
 			% [who, key, user])
 
+func _decay_hit_shock(delta: float) -> void:
+	if blackboard.hit_shock <= 0.0:
+		return
+	var courage: float = character.stats.get_courage() \
+			if character != null and character.stats != null else 1.0
+	blackboard.hit_shock = maxf(
+			blackboard.hit_shock - tuning.hit_shock_decay * maxf(courage, 0.1) * delta, 0.0)
 
 # === Private: acting ===
 
@@ -317,5 +328,13 @@ func _exit_current_action() -> void:
 
 # === Signal handlers ===
 
-func _on_character_hit_received(_hit: HitData, _outcome: HitOutcome) -> void:
+func _on_character_hit_received(_hit: HitData, outcome: HitOutcome) -> void:
+	if outcome != null:
+		match outcome.result:
+			HitOutcome.Result.HIT:
+				blackboard.hit_shock = minf(
+						blackboard.hit_shock + tuning.hit_shock_amount, tuning.hit_shock_max)
+			HitOutcome.Result.GUARD_BROKEN:
+				blackboard.hit_shock = minf(
+						blackboard.hit_shock + tuning.guard_break_shock, tuning.hit_shock_max)
 	request_replan(REASON_HIT_RECEIVED)

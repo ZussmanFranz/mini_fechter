@@ -10,6 +10,7 @@ const WIDTH := 1.0
 
 func _init() -> void:
 	display_name = "AI: threats & allies"
+	enabled = false
 
 
 func _draw_agent(character: Character, agent: GoapAgent) -> void:

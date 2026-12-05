@@ -15,6 +15,9 @@ signal recovered
 ## else: spend stamina through this component, or regeneration timing breaks.
 ## Created right away so visuals can connect before setup() runs.
 var pool: StatPool = StatPool.new()
+## Multiplier for stamina_regen from temporary effects (holding a guard, later
+## wounds or traits). Base stats stay untouched. 1.0 = normal regeneration.
+var regen_multiplier: float = 1.0
 
 var _character: Character = null
 ## Time left before regeneration starts again.
@@ -27,6 +30,7 @@ func setup(character: Character) -> void:
 	_character = character
 	var max_stamina := character.stats.max_stamina if character.stats != null else 0.0
 	pool.reset(max_stamina)
+	regen_multiplier = 1.0
 	_regen_delay_left = 0.0
 	_is_exhausted = false
 	if not pool.depleted.is_connected(_on_pool_depleted):
@@ -55,9 +59,8 @@ func try_spend(cost: float) -> bool:
 
 
 ## Takes as much as there is, up to amount. Returns how much was taken.
-## For exertion that happens whether or not stamina is left (holding a guard,
-## a broken guard). Always pauses regeneration, even for amount 0, so a guard
-## with zero drain still blocks regeneration.
+## For exertion that happens whether or not stamina is left (blocking a hit,
+## a broken guard). Always pauses regeneration, even for amount 0.
 func drain(amount: float) -> float:
 	var taken := pool.drain(amount)
 	pause_regen()
@@ -87,7 +90,7 @@ func tick(delta: float) -> void:
 		return
 	if pool.is_full():
 		return
-	pool.restore(stats.stamina_regen * delta)
+	pool.restore(stats.stamina_regen * regen_multiplier * delta)
 	if _is_exhausted and pool.get_fill_ratio() >= stats.exhaustion_recovery:
 		_is_exhausted = false
 		recovered.emit()

@@ -15,6 +15,7 @@ const MAX_ALPHA := 0.8
 
 func _init() -> void:
 	display_name = "Memory"
+	enabled = false
 
 
 func _draw_layer() -> void:

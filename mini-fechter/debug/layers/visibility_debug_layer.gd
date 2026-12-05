@@ -10,7 +10,7 @@ const WIDTH := 1.5
 
 func _init() -> void:
 	display_name = "Line of sight"
-
+	enabled = false
 
 func _draw_layer() -> void:
 	for character in get_characters():

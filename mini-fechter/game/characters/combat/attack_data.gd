@@ -26,8 +26,6 @@ extends Resource
 @export_range(0.0, 500.0, 1.0) var block_stamina_damage: float = 25.0
 ## How long the target is stunned when this attack breaks their guard.
 @export_range(0.0, 5.0, 0.05, "suffix:s") var guard_break_stun: float = 0.8
-## Extra recovery for the attacker when the attack is blocked: the window for a counter.
-@export_range(0.0, 5.0, 0.05, "suffix:s") var blocked_recovery: float = 0.4
 
 @export_group("Timing")
 ## Swing-up before the strike. Gives the opponent time to see it coming.

@@ -3,12 +3,10 @@ extends GoapAction
 ## One swing at the current target: turn to face it, strike, and finish the
 ## moment the strike lands, without waiting out the recovery.
 ##
-## "Cheap into an open enemy, dear into a guard" cannot be priced: the planner
-## asks get_cost() once against the real state, not the imagined state where the
-## guarding step has already run. So openness is a precondition (TARGET_OPEN)
-## instead of a cost. is_valid() refuses targets that cannot be hit right now:
-## unseen, no attack, or not enough stamina to pay for the swing. Without it the
-## planner would build a plan whose first step can never start.
+## TARGET_ATTACKABLE gates both openness/courage-pressure and having enough
+## stamina to pay for the swing. Leaving the stamina check out of is_valid()
+## lets the planner build Wait -> Approach -> Attack when stamina is low
+## instead of falling back to Idle.
 ##
 ## The swing's windup is not interruptible: the strike lands even if a better
 ## goal appears.
@@ -25,7 +23,7 @@ func _init() -> void:
 	name = &"Attack"
 	preconditions[Facts.HAS_TARGET] = true
 	preconditions[Facts.TARGET_IN_REACH] = true
-	preconditions[Facts.TARGET_OPEN] = true
+	preconditions[Facts.TARGET_ATTACKABLE] = true
 	effects[Facts.TARGET_DEAD] = true
 	base_cost = 1.0
 
@@ -37,11 +35,9 @@ func is_valid(agent: Object) -> bool:
 	if not me.blackboard.target_visible:
 		return false
 	var body := me.character
-	if body.combat == null or body.combat.attack == null:
+	if body.combat == null or body.combat.attack == null or body.stamina == null:
 		return false
-	if body.stamina == null:
-		return false
-	return body.stamina.can_afford(body.combat.attack.stamina_cost)
+	return not body.combat.is_stunned()
 
 
 func get_cost(agent: Object) -> float:
@@ -55,7 +51,7 @@ func enter(agent: Object) -> void:
 	var body := me.character
 	if body.navigation != null:
 		body.navigation.stop()
-	# Without this the guard rises again the frame after try_attack() lowers it.
+	# Without this the guard rises again after the swing.
 	body.set_guarding(false)
 	_update_look(me)
 
@@ -81,9 +77,9 @@ func tick(agent: Object, delta: float) -> Status:
 			_:
 				return Status.SUCCEEDED
 
-	# Not our swing yet: a previous action's recovery is still finishing. Wait
-	# ready without spending the aim timeout.
-	if not body.combat.is_ready():
+	# Not our swing yet: wait out a previous recovery; GUARD / GUARD_EXIT can
+	# swing immediately with guard_exit_time added to windup.
+	if not body.combat.can_start_attack():
 		if state == CombatComponent.State.STUNNED:
 			return Status.FAILED
 		_update_look(me)

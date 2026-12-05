@@ -57,8 +57,10 @@ func _draw_panel(character: Character, agent: GoapAgent) -> void:
 		var how: String = "seen" if agent.blackboard.target_visible else "remembered"
 		target_text = "%s, %s" % [target.name, how]
 	_add(lines, colors, "target: %s" % target_text, TEXT_COLOR)
-	_add(lines, colors, "risk: %.2f  threats %d  allies %d" % [agent.blackboard.risk,
-			agent.blackboard.threats.size(), agent.blackboard.allies.size()], TEXT_COLOR)
+	_add(lines, colors, "risk: %.2f (shock %.2f)  threats %d+%d  allies %d" % [
+			agent.blackboard.risk, agent.blackboard.hit_shock,
+			agent.blackboard.threats.size(), agent.blackboard.distant_enemies.size(),
+			agent.blackboard.allies.size()], TEXT_COLOR)
 	for fact in Facts.ALL:
 		var value: Variant = agent.world_state.get_fact(fact)
 		_add(lines, colors, "  %s = %s" % [fact, "?" if value == null else str(value)],

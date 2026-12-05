@@ -20,6 +20,25 @@ func test_kill_invalid_without_target() -> void:
 	assert_false(KillGoal.new().is_valid(agent))
 
 
+func test_kill_invalid_when_in_danger_with_only_distant_enemy() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	Helpers.spawn(self, Vector2(220, 0), 1)
+	me.health.pool.drain(85.0)
+	var agent := await _agent(me)
+	assert_true(agent.world_state.get_fact(Facts.IN_DANGER))
+	assert_true(agent.blackboard.threats.is_empty())
+	assert_false(KillGoal.new().is_valid(agent))
+
+
+func test_kill_stays_valid_when_in_danger_with_close_threat() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	Helpers.spawn(self, Vector2(40, 0), 1)
+	me.health.pool.drain(85.0)
+	var agent := await _agent(me)
+	assert_true(agent.world_state.get_fact(Facts.IN_DANGER))
+	assert_false(agent.blackboard.threats.is_empty())
+	assert_true(KillGoal.new().is_valid(agent))
+
 func test_survive_valid_only_when_in_danger() -> void:
 	var me := Helpers.spawn(self, Vector2.ZERO, 0)
 	var agent := await _agent(me)

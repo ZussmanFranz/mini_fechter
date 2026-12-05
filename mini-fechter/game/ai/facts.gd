@@ -7,16 +7,16 @@ extends RefCounted
 ## in AgentBlackboard; facts only say what is true about it.
 ## Who writes each fact:
 ## - TargetSensor: HAS_TARGET, TARGET_DEAD;
-## - CombatSensor: TARGET_IN_REACH, TARGET_OPEN, GUARDING;
+## - CombatSensor: TARGET_IN_REACH, TARGET_ATTACKABLE, GUARDING;
 ## - DangerSensor: IN_DANGER.
 
 ## A living enemy is chosen as the target (seen or remembered).
 const HAS_TARGET := &"has_target"
 ## The target is seen and within this character's attack reach.
 const TARGET_IN_REACH := &"target_in_reach"
-## A hit on the target would land: it is recovering, stunned, not guarding,
-## I am outside its guard arc, or it lacks the stamina to block my hit.
-const TARGET_OPEN := &"target_open"
+## I can and am willing to strike the target: I can afford the swing, and the
+## target is either open or I have the courage and stamina to press its guard.
+const TARGET_ATTACKABLE := &"target_attackable"
 ## The target is dead. Sensors always report false (a dead target is dropped);
 ## only Attack's effect makes it true, in the planner's imagination.
 const TARGET_DEAD := &"target_dead"
@@ -29,7 +29,7 @@ const IN_DANGER := &"in_danger"
 const ALL: Array[StringName] = [
 	HAS_TARGET,
 	TARGET_IN_REACH,
-	TARGET_OPEN,
+	TARGET_ATTACKABLE,
 	TARGET_DEAD,
 	GUARDING,
 	IN_DANGER,

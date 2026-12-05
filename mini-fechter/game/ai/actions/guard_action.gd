@@ -1,48 +1,70 @@
 class_name GuardAction
 extends GoapAction
-## Holds the guard facing the target until the target opens, then succeeds so the
-## plan moves on to Attack.
+## Holds the guard facing the nearest threat to weather danger (Survive goal).
 ##
-## Reaches back to the pure CombatSensor rule rather than waiting for the next
-## sensor scan: the open window is short (a recovery lasting a few tenths), while
-## a think tick happens only every think_interval seconds. A target is open also
-## when it simply stops guarding or turns away, which the guard needs to notice
-## while it still matters.
+## Competes with RetreatAction inside Survive:
+## - healthy, fresh and facing one frontal threat -> Guard is competitive with
+##   Retreat (brief defensive brace);
+## - wounded (1 hit left), low on stamina, flanked or outnumbered -> Guard
+##   becomes dearer than Retreat, so the fighter retreats whenever there is room;
+## - cornered (Retreat invalid) -> Guard is the fallback until stamina drops
+##   below guard_min_stamina or guard_timeout expires.
 ##
-## A guard with less stamina than block_stamina_damage breaks on the first hit,
-## so is_valid() refuses to raise one below guard_min_stamina; the planner then
-## looks elsewhere (Survive, or standing in Idle while stamina returns).
+## A timed-out guard enters a short cooldown so two guarded fighters cannot lock
+## into an eternal stalemate; once Guard is unavailable and Retreat has no path,
+## the planner falls back to Kill (desperate attack).
 
 var _time_left: float = 0.0
+## Clock time before which Guard refuses to start again after a timeout.
+var _cooldown_until: float = 0.0
 
 
 # === GoapAction ===
 
 func _init() -> void:
 	name = &"Guard"
-	preconditions[Facts.HAS_TARGET] = true
-	preconditions[Facts.TARGET_IN_REACH] = true
-	effects[Facts.TARGET_OPEN] = true
+	effects[Facts.IN_DANGER] = false
 	effects[Facts.GUARDING] = true
-	base_cost = 1.0
+	base_cost = 1.6
 
 
 func is_valid(agent: Object) -> bool:
 	var me := agent as GoapAgent
-	if me.character == null or me.blackboard.target == null:
-		return false
-	if not me.blackboard.target_visible:
-		return false
 	var body := me.character
-	if body.stamina == null:
+	if body == null or body.combat == null or body.stamina == null:
 		return false
-	if body.stamina.is_exhausted():
+	if me.get_clock() < _cooldown_until:
+		return false
+	if not _has_living_threat(me.blackboard.threats):
+		return false
+	if body.combat.is_stunned() or body.stamina.is_exhausted():
 		return false
 	return body.stamina.pool.get_current() >= me.tuning.guard_min_stamina
 
 
 func get_cost(agent: Object) -> float:
-	return (agent as GoapAgent).tuning.guard_cost
+	var me := agent as GoapAgent
+	var body := me.character
+	if body == null or body.stamina == null:
+		return me.tuning.guard_cost
+	var front := 0
+	var flank := 0
+	var strongest_hit := 0.0
+	var guard_arc: float = body.stats.guard_arc if body.stats != null else 0.0
+	for threat in me.blackboard.threats:
+		if not is_instance_valid(threat) or not threat.is_alive():
+			continue
+		var offset := threat.global_position - body.global_position
+		if CombatComponent.is_in_guard_arc(body.facing, offset, guard_arc):
+			front += 1
+		else:
+			flank += 1
+		if threat.combat != null and threat.combat.attack != null:
+			strongest_hit = maxf(strongest_hit, threat.combat.attack.damage)
+	var health_left: float = body.health.pool.get_current() if body.health != null else 0.0
+	var hits_left := DangerSensor.count_hits_left(health_left, strongest_hit)
+	return cost_for_situation(body.stamina.pool.get_fill_ratio(), front, flank,
+			hits_left, me.tuning)
 
 
 func enter(agent: Object) -> void:
@@ -58,16 +80,11 @@ func enter(agent: Object) -> void:
 func tick(agent: Object, delta: float) -> Status:
 	var me := agent as GoapAgent
 	var body := me.character
-	if body == null:
+	if body == null or body.combat == null:
 		return Status.FAILED
-	var target := me.blackboard.target
-	# Order matters: an open target wins even if it is about to leave reach.
-	if target != null and me.blackboard.target_visible \
-			and CombatSensor.is_open_to(body, target):
+	if not _has_living_threat(me.blackboard.threats):
 		return Status.SUCCEEDED
-	if target == null or not me.blackboard.target_visible:
-		return Status.FAILED
-	if not CombatSensor.is_in_reach(body, target):
+	if body.combat.is_stunned():
 		return Status.FAILED
 	if body.stamina != null and body.stamina.is_exhausted():
 		return Status.FAILED
@@ -75,6 +92,7 @@ func tick(agent: Object, delta: float) -> Status:
 	_update_look(me)
 	_time_left -= delta
 	if _time_left <= 0.0:
+		_cooldown_until = me.get_clock() + me.tuning.guard_timeout_cooldown
 		return Status.FAILED
 	return Status.RUNNING
 
@@ -88,11 +106,53 @@ func exit(agent: Object) -> void:
 		body.locomotion.clear_look_target()
 
 
+# === Rules (pure, unit-tested) ===
+
+## Cost of guarding right now: rises with fatigue, flanking, being outnumbered
+## or being one hit from death, so Retreat wins whenever there is room.
+static func cost_for_situation(stamina_ratio: float, front_threats: int,
+		flank_threats: int, hits_left: int, tuning: AgentTuning) -> float:
+	var cost := tuning.guard_cost
+	cost += (1.0 - clampf(stamina_ratio, 0.0, 1.0)) * tuning.guard_low_stamina_cost
+	if flank_threats > 0:
+		cost += tuning.guard_flank_cost
+	if front_threats + flank_threats > 1:
+		cost += tuning.guard_outnumbered_cost
+	if hits_left == 1:
+		cost += tuning.guard_critical_wound_cost
+	return cost
+
+
 # === Private ===
 
 func _update_look(me: GoapAgent) -> void:
 	var body := me.character
 	if body == null or body.locomotion == null:
 		return
-	if me.blackboard.target != null:
+	var look := _nearest_threat_position(body.global_position, me.blackboard.threats)
+	if look != Vector2.INF:
+		body.locomotion.set_look_target(look)
+	elif me.blackboard.target != null:
 		body.locomotion.set_look_target(me.blackboard.target.global_position)
+	else:
+		body.locomotion.clear_look_target()
+
+
+static func _has_living_threat(threats: Array[Character]) -> bool:
+	for threat in threats:
+		if is_instance_valid(threat) and threat.is_alive():
+			return true
+	return false
+
+
+static func _nearest_threat_position(from: Vector2, threats: Array[Character]) -> Vector2:
+	var nearest := Vector2.INF
+	var best := INF
+	for threat in threats:
+		if not is_instance_valid(threat) or not threat.is_alive():
+			continue
+		var distance := from.distance_squared_to(threat.global_position)
+		if distance < best:
+			best = distance
+			nearest = threat.global_position
+	return nearest

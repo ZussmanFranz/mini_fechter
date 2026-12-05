@@ -28,23 +28,34 @@ extends Resource
 
 
 @export_group("Danger")
-## Seen enemies closer than this count as threats.
+## Seen enemies closer than this count as immediate threats.
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var threat_range: float = 120.0
 ## Seen allies closer than this count as support.
 @export_range(0.0, 1000.0, 1.0, "suffix:px") var ally_range: float = 150.0
-## Risk added by one threat inside my guard arc.
-@export_range(0.0, 1.0, 0.01) var risk_per_threat: float = 0.25
-## A threat outside my guard arc counts as this many threats in front of me.
+## Risk added by one close threat inside my guard arc.
+@export_range(0.0, 1.0, 0.01) var risk_per_threat: float = 0.20
+## A close threat outside my guard arc counts as this many threats in front of me.
 @export_range(1.0, 5.0, 0.1) var flank_threat_multiplier: float = 2.0
+## A seen enemy beyond threat_range counts as this many front threats.
+@export_range(0.0, 1.0, 0.05) var distant_threat_multiplier: float = 0.5
 ## Each ally nearby cancels this many threats (never below zero threats).
 @export_range(0.0, 5.0, 0.1) var ally_relief: float = 0.5
-## Risk added when one more hit would kill (half of it with two hits left,
-## a third with three...). Only while there are threats.
-@export_range(0.0, 1.0, 0.01) var wound_risk: float = 0.5
+## Risk added when one more hit would kill (scaled down at 2-3 hits, 0 at 4+).
+@export_range(0.0, 1.0, 0.01) var wound_risk: float = 0.50
 ## Risk added at zero stamina (less with more stamina): no stamina, no guard.
 @export_range(0.0, 1.0, 0.01) var exhaustion_risk: float = 0.25
-## Risk at which the IN_DANGER fact becomes true.
-@export_range(0.0, 1.0, 0.01) var danger_threshold: float = 0.6
+## Risk at which IN_DANGER switches from false to true.
+@export_range(0.0, 1.0, 0.01) var danger_enter_threshold: float = 0.60
+## Risk below which IN_DANGER switches back to false (hysteresis).
+@export_range(0.0, 1.0, 0.01) var danger_exit_threshold: float = 0.40
+## Temporary risk spike added on taking a clean hit.
+@export_range(0.0, 1.0, 0.01) var hit_shock_amount: float = 0.35
+## Temporary risk spike added when the guard is broken.
+@export_range(0.0, 1.0, 0.01) var guard_break_shock: float = 0.45
+## Upper cap for stacked hit_shock.
+@export_range(0.0, 1.0, 0.01) var hit_shock_max: float = 0.60
+## How fast hit_shock decays per second at courage 1.0 (multiplied by courage).
+@export_range(0.01, 2.0, 0.01, "suffix:/s") var hit_shock_decay: float = 0.20
 
 
 @export_group("Approach")
@@ -73,15 +84,38 @@ extends Resource
 @export_range(0.0, 90.0, 1.0, "radians_as_degrees", "suffix:°") var aim_tolerance: float = deg_to_rad(20.0)
 ## How long to wait for the turn before the swing before giving up.
 @export_range(0.05, 5.0, 0.05, "suffix:s") var aim_timeout: float = 0.5
+## Stamina multiplier needed to press into a target's guard at courage 1.0:
+## my_stamina >= target_stamina * press_stamina_ratio / courage.
+@export_range(0.1, 3.0, 0.05) var press_stamina_ratio: float = 1.0
+
+
+@export_group("Wait")
+## Cost of waiting at safe spacing for an opening or stamina advantage.
+@export_range(0.0, 10.0, 0.05) var wait_cost: float = 1.5
+## Desired spacing from the target while waiting, in multiples of attack reach.
+@export_range(1.1, 4.0, 0.05) var wait_distance_factor: float = 1.6
+## How long to wait before reconsidering the situation.
+@export_range(0.5, 20.0, 0.5, "suffix:s") var wait_timeout: float = 4.0
 
 
 @export_group("Guard")
-## Cost of holding the guard.
-@export_range(0.0, 10.0, 0.05) var guard_cost: float = 1.0
+## Base cost of holding the guard at full stamina against one frontal threat.
+@export_range(0.0, 10.0, 0.05) var guard_cost: float = 1.6
+## Extra cost added linearly as stamina drops toward zero.
+@export_range(0.0, 10.0, 0.05) var guard_low_stamina_cost: float = 2.5
+## Extra cost when at least one threat stands outside my guard arc.
+@export_range(0.0, 10.0, 0.05) var guard_flank_cost: float = 1.5
+## Extra cost when facing more than one threat (retreating beats turtling).
+@export_range(0.0, 10.0, 0.05) var guard_outnumbered_cost: float = 1.2
+## Extra cost when one clean hit would kill (wounded fighters prefer retreat).
+@export_range(0.0, 10.0, 0.05) var guard_critical_wound_cost: float = 1.5
 ## Below this stamina the guard would break on the first blocked hit: do not raise it.
 @export_range(0.0, 500.0, 1.0) var guard_min_stamina: float = 25.0
 ## How long to hold the guard before reconsidering the situation.
-@export_range(0.5, 20.0, 0.5, "suffix:s") var guard_timeout: float = 4.0
+@export_range(0.5, 20.0, 0.5, "suffix:s") var guard_timeout: float = 2.5
+## Pause after a guard times out before raising it again. Breaks eternal-block
+## stalemates by forcing the fighter to retreat or attack.
+@export_range(0.0, 10.0, 0.1, "suffix:s") var guard_timeout_cooldown: float = 1.5
 
 
 @export_group("Retreat")
@@ -91,6 +125,9 @@ extends Resource
 @export_range(0.0, 500.0, 5.0, "suffix:px") var retreat_min_gain: float = 60.0
 ## Longest allowed path as a multiple of the straight retreat distance.
 @export_range(1.0, 5.0, 0.05) var retreat_max_detour: float = 1.5
+## How many pixels closer to a threat a retreat path may dip (e.g. around a wall
+## corner) and still count as safe.
+@export_range(0.0, 60.0, 1.0, "suffix:px") var retreat_path_tolerance: float = 12.0
 ## Deviations tried from the away direction, in both directions, in radians.
 @export var retreat_angles: Array[float] = [
 	deg_to_rad(30.0),

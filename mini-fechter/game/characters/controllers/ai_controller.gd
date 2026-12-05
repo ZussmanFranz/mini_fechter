@@ -63,6 +63,7 @@ func _create_agent() -> GoapAgent:
 	new_agent.actions.append_array([
 		ApproachAction.new(),
 		AttackAction.new(),
+		WaitAction.new(),
 		GuardAction.new(),
 		RetreatAction.new(),
 	])
