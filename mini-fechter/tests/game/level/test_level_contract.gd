@@ -25,7 +25,7 @@ func test_graph_rejects_crossings_and_disconnection() -> void:
 	assert_string_contains(errors, "cross without a junction")
 	assert_string_contains(errors, "disconnected")
 	graph.edges = PackedInt32Array([0, 1, 1, 0, 2, 2, 0, 9])
-	graph.widths = PackedFloat32Array([47, 48, 48, 48])
+	graph.widths = PackedFloat32Array([39.0, 48, 48, 48])
 	errors = " ".join(graph.get_errors())
 	assert_string_contains(errors, "Duplicate edge")
 	assert_string_contains(errors, "Invalid endpoints")
