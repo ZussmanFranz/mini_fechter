@@ -4,8 +4,13 @@ extends Resource
 
 enum Kind { CROSSING, SQUARE, DEAD_END, BEND }
 
+## Extra radius of a plaza beyond its widest incident street, in pixels.
+const PLAZA_APRON := 8.0
+
 const MIN_EDGE_LENGTH := 20.0
-const MIN_WIDTH := 48.0
+## Hard graph floor derived from the agent radius. Generator settings keep every
+## built street at or above the 44 px physical passage floor (TownGenSettings).
+const MIN_WIDTH := 2.0 * Level.AGENT_RADIUS + 6.0
 
 ## Level-local coordinates. Treat the exported arrays as snapshots; reassign after editing.
 @export var positions := PackedVector2Array()

@@ -5,6 +5,11 @@ extends "res://game/level/walkable_level.gd"
 var attempts := 0
 var generated_seed: int
 var building_approaches := PackedVector2Array()
+var house_kinds: Array[TownLayout.HouseKind] = []
+var obstruction_holes_dropped := 0
+var off_street_area_before_fill := 0.0
+var off_street_area_after_fill := 0.0
+var off_street_footprint_loss := 0.0
 
 func _ready() -> void:
 	if spawn_captain:
@@ -34,7 +39,13 @@ func _attempt_next(failure: String) -> void:
 		bounds = layout.bounds
 		wall_outline = layout.wall_outline
 		building_footprints = layout.buildings
+		obstruction_outlines = layout.obstructions
 		building_approaches = layout.building_approaches
+		house_kinds = layout.house_kinds
+		obstruction_holes_dropped = layout.obstruction_holes_dropped
+		off_street_area_before_fill = layout.off_street_area_before_fill
+		off_street_area_after_fill = layout.off_street_area_after_fill
+		off_street_footprint_loss = layout.off_street_footprint_loss
 		start_zones = layout.start_zones
 		bake_level()
 		return
@@ -48,7 +59,7 @@ func _reject_navigation(reason: String) -> void:
 	_fail_bake(reason)
 
 func _validate_navigation() -> PackedStringArray:
-	var errors := LevelChecks.check_town_navigation(self, building_approaches)
+	var errors := LevelChecks.check_town_navigation(self, building_approaches, house_kinds)
 	if errors.is_empty():
 		LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	return errors

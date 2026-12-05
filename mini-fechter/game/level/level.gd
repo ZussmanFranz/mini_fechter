@@ -7,6 +7,19 @@ signal level_failed(reason: String)
 
 const AGENT_RADIUS := 17.0
 const CELL_SIZE := 10.0
+## Physical padding around houses merged into bake obstructions. TownBlocks
+## inflates house outlines by this margin, so the bake path adds only the
+## agent radius on top (17 + 0.75 = 17.75 px total frontage clearance).
+const OBSTRUCTION_MARGIN := 0.75
+## Rasterizer bucket size for the live map edge merge. Generated contours
+## carry agent clearance and subpixel detail, so they use the finest buckets;
+## authored sandbox levels keep the default coarse scale.
+const GENERATED_MERGE_CELL_SCALE := 0.0001
+const AUTHORED_MERGE_CELL_SCALE := 0.25
+## Minimum vertex spacing kept in generated contours; exceeds the live map's
+## rasterizer bucket size (GENERATED_MERGE_CELL_SCALE), so no two contour
+## vertices share a bucket.
+const MERGE_EPSILON := 0.01
 
 @export var street_graph: StreetGraph
 @export var start_zones: Array[StartZone] = []
@@ -14,26 +27,39 @@ const CELL_SIZE := 10.0
 @export var wall_outline := PackedVector2Array()
 @export var navigation_region: NavigationRegion2D
 @export var building_footprints: Array[PackedVector2Array] = []
+## Merged obstruction outlines for navmesh baking. Falls back to building_footprints when empty.
+@export var obstruction_outlines: Array[PackedVector2Array] = []
 
 var is_level_ready := false
 var _baking := false
 var _map: RID
 
+# === Lifecycle ===
+
 func _exit_tree() -> void:
 	_free_map()
+
 
 func _free_map() -> void:
 	if _map.is_valid():
 		NavigationServer2D.free_rid(_map)
 		_map = RID()
 
+
 func _ready() -> void:
 	if not Engine.is_editor_hint():
 		bake_level()
 
+
 func get_navigation_map() -> RID:
 	return navigation_region.get_navigation_map()
 
+
+# === Navigation ===
+
+## Bakes the navigation mesh from the wall outline and obstructions. Authored
+## levels pass building footprints straight to the engine; generated towns
+## precompute clearance, so the engine receives only final walkable contours.
 func bake_level() -> void:
 	if _baking or is_level_ready:
 		return
@@ -42,26 +68,100 @@ func bake_level() -> void:
 		return
 	_baking = true
 	var polygon := NavigationPolygon.new()
-	polygon.agent_radius = AGENT_RADIUS
+	# Generated contours already include agent clearance. Offsetting them again
+	# in the baker can create tiny edges where obstacle and wall boundaries meet.
+	polygon.agent_radius = AGENT_RADIUS if obstruction_outlines.is_empty() else 0.0
 	polygon.cell_size = CELL_SIZE
 	var source := NavigationMeshSourceGeometryData2D.new()
-	var perimeter := wall_outline if wall_outline.size() >= 3 else rect_outline(bounds)
-	source.add_traversable_outline(_in_region(perimeter))
-	for footprint: PackedVector2Array in building_footprints:
-		source.add_obstruction_outline(_in_region(footprint))
+	var perimeter := _in_region(wall_outline if wall_outline.size() >= 3 else rect_outline(bounds))
+	if obstruction_outlines.is_empty():
+		source.add_traversable_outline(perimeter)
+		# Keep individual footprints as the fallback for authored levels.
+		for footprint: PackedVector2Array in building_footprints:
+			source.add_obstruction_outline(_in_region(footprint))
+	else:
+		for contour: PackedVector2Array in _walkable_contours(perimeter):
+			source.add_traversable_outline(contour)
 	NavigationServer2D.bake_from_source_geometry_data_async(polygon, source,
 			_on_bake_finished.bind(polygon))
+
 
 static func rect_outline(rect: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
 			rect.end, Vector2(rect.position.x, rect.end.y)])
 
+
 func _in_region(outline: PackedVector2Array) -> PackedVector2Array:
 	var transform_to_region := navigation_region.global_transform.affine_inverse() * global_transform
 	return transform_to_region * outline
 
+
 func _on_bake_finished(polygon: NavigationPolygon) -> void:
 	_publish_navigation.call_deferred(polygon)
+
+
+## Returns a connected union's outer contour, treating its enclosed holes as solid.
+static func single_outer_contour(contours: Array[PackedVector2Array]) -> PackedVector2Array:
+	var outer := PackedVector2Array()
+	for contour: PackedVector2Array in contours:
+		if Geometry2D.is_polygon_clockwise(contour):
+			continue
+		if not outer.is_empty():
+			return PackedVector2Array()
+		outer = contour
+	return outer
+
+
+## The engine rasterizes edges into fixed-size buckets, so polygon-clipper
+## vertices closer than one bucket would collapse into a degenerate edge.
+## Only vertices that round to the same bucket are merged.
+static func _remove_near_duplicates(polygon: PackedVector2Array) -> PackedVector2Array:
+	var cleaned := PackedVector2Array()
+	for point: Vector2 in polygon:
+		if cleaned.is_empty() or point.distance_to(cleaned[-1]) > MERGE_EPSILON:
+			cleaned.append(point)
+	if cleaned.size() > 2 and cleaned[0].distance_to(cleaned[-1]) <= MERGE_EPSILON:
+		cleaned.resize(cleaned.size() - 1)
+	return cleaned
+
+
+## Clips the union of inflated obstructions from the wall. Each resulting
+## contour becomes a traversable outline, so the engine sees no coincident
+## input edges.
+func _walkable_contours(perimeter: PackedVector2Array) -> Array[PackedVector2Array]:
+	var blobs: Array[PackedVector2Array] = []
+	for outline: PackedVector2Array in obstruction_outlines:
+		var solid := _in_region(outline)
+		# Every input is solid, even when the clipper emits it wound as a hole.
+		if Geometry2D.is_polygon_clockwise(solid):
+			solid.reverse()
+		for grown: PackedVector2Array in Geometry2D.offset_polygon(solid,
+				AGENT_RADIUS, Geometry2D.JOIN_ROUND):
+			if Geometry2D.is_polygon_clockwise(grown):
+				continue
+			var blob := _remove_near_duplicates(grown)
+			var i := 0
+			while i < blobs.size():
+				var merged := single_outer_contour(Geometry2D.merge_polygons(blob, blobs[i]))
+				if merged.is_empty():
+					i += 1
+				else:
+					blob = _remove_near_duplicates(merged)
+					blobs.remove_at(i)
+					i = 0
+			blobs.append(blob)
+	var walkable := Geometry2D.offset_polygon(perimeter, -AGENT_RADIUS, Geometry2D.JOIN_MITER)
+	for blob: PackedVector2Array in blobs:
+		var remaining: Array[PackedVector2Array] = []
+		for contour: PackedVector2Array in walkable:
+			# Preserve interior obstruction boundaries from previous disjoint blobs.
+			if Geometry2D.is_polygon_clockwise(contour):
+				remaining.append(contour)
+			else:
+				remaining.append_array(Geometry2D.clip_polygons(contour, blob))
+		walkable = remaining
+	return walkable
+
 
 func _publish_navigation(polygon: NavigationPolygon) -> void:
 	if not is_inside_tree():
@@ -76,7 +176,8 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 	var region := navigation_region.get_rid()
 	NavigationServer2D.map_set_use_async_iterations(map, false)
 	NavigationServer2D.region_set_use_async_iterations(region, false)
-	NavigationServer2D.map_set_merge_rasterizer_cell_scale(map, 0.25)
+	NavigationServer2D.map_set_merge_rasterizer_cell_scale(map, GENERATED_MERGE_CELL_SCALE \
+			if not obstruction_outlines.is_empty() else AUTHORED_MERGE_CELL_SCALE)
 	navigation_region.set_navigation_map(map)
 	NavigationServer2D.map_set_active(map, true)
 	var probe := Vector2.ZERO
@@ -106,13 +207,16 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 	_discard_navigation()
 	_reject_navigation("Navigation map did not synchronize.")
 
+
 func _discard_navigation() -> void:
 	navigation_region.set_navigation_map(RID())
 	_free_map()
 	navigation_region.navigation_polygon = null
 
+
 func _validate_navigation() -> PackedStringArray:
 	return PackedStringArray()
+
 
 func _reject_navigation(reason: String) -> void:
 	level_failed.emit(reason)

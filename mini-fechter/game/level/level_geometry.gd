@@ -93,7 +93,7 @@ static func _add_streets(parent: Node2D, graph: StreetGraph) -> void:
 			continue
 		var is_plaza := graph.kinds[id] == StreetGraph.Kind.SQUARE
 		if is_plaza:
-			radius += 8.0
+			radius += StreetGraph.PLAZA_APRON
 		var cap := Polygon2D.new()
 		cap.polygon = _circle_poly(graph.positions[id], radius, 12 if is_plaza else 10)
 		cap.material = material

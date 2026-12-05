@@ -3,7 +3,7 @@ class_name LevelChecks
 extends RefCounted
 
 const FIGHTER_RADIUS := 16.0
-const NODE_CLEARANCE := 20.0
+const NODE_CLEARANCE := Level.AGENT_RADIUS + 3.0
 const NAV_TOLERANCE := 2.0
 const PATH_TOLERANCE := 4.0
 
@@ -78,12 +78,14 @@ static func check_navigation(level: Level) -> PackedStringArray:
 		errors.append("Navigation mesh extends beyond the street graph corridors.")
 	return errors
 
-static func check_town_navigation(level: Level, approaches: PackedVector2Array) -> PackedStringArray:
+static func check_town_navigation(level: Level, approaches: PackedVector2Array,
+		house_kinds: Array[TownLayout.HouseKind]) -> PackedStringArray:
 	var errors := _check_street_paths(level)
 	if not errors.is_empty():
 		return errors
-	if approaches.size() != level.building_footprints.size():
-		return PackedStringArray(["Expected one approach per house."])
+	if house_kinds.size() != level.building_footprints.size() \
+			or approaches.size() != house_kinds.count(TownLayout.HouseKind.FRONT):
+		return PackedStringArray(["Expected one approach per street-front house."])
 	var map := level.get_navigation_map()
 	var region := level.navigation_region.get_rid()
 	var start := level.to_global(level.start_zones[0].spawn_points[0])
