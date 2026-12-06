@@ -525,10 +525,10 @@ static func _build_wall(layout: TownLayout, settings: TownGenSettings,
 	wall = _largest_polygon(Geometry2D.merge_polygons(wall, envelope))
 	wall = _largest_polygon(Geometry2D.intersect_polygons(wall, cap))
 	wall = _largest_polygon(Geometry2D.intersect_polygons(wall, Level.rect_outline(box)))
+	# Clipping can leave a zero-length edge at a shared vertex.
+	wall = _dedupe_wall(wall)
 	_simplify_wall(wall, graph, settings)
-	# Clipping and simplification can leave a zero-length edge at a shared vertex.
-	# Only repair a non-simple outline; keep valid seeded outlines unchanged.
-	return wall if _is_simple(wall) else _dedupe_wall(wall)
+	return wall
 
 
 static func _dedupe_wall(wall: PackedVector2Array) -> PackedVector2Array:
@@ -573,6 +573,7 @@ static func _largest_polygon(polygons: Array[PackedVector2Array]) -> PackedVecto
 
 
 static func _simplify_wall(wall: PackedVector2Array, graph: StreetGraph, settings: TownGenSettings) -> void:
+	var minimum := settings.min_wall_edge_length()
 	while wall.size() > settings.min_wall_vertices:
 		var drop := -1
 		var best := INF
@@ -580,16 +581,17 @@ static func _simplify_wall(wall: PackedVector2Array, graph: StreetGraph, setting
 			var before := wall[i - 1]
 			var point := wall[i]
 			var after := wall[(i + 1) % wall.size()]
-			# Only replace outward corners: bridging a dent can escape the cap.
-			if (point - before).cross(after - point) < 0.0:
-				continue
-			if wall.size() <= settings.max_wall_vertices \
-					and minf(before.distance_to(point), point.distance_to(after)) >= settings.wall_vertex_spacing:
+			var is_short := minf(before.distance_to(point), point.distance_to(after)) < minimum
+			if not is_short and wall.size() <= settings.max_wall_vertices:
 				continue
 			var deviation := point.distance_to(Geometry2D.get_closest_point_to_segment(point, before, after))
-			if deviation < best and _wall_edge_clears_graph(before, after, graph, settings):
-				best = deviation
-				drop = i
+			if deviation >= best or not _wall_edge_clears_graph(before, after, graph, settings):
+				continue
+			# Bridge short dents after clipping; the chord stays inside the rectangular bounds.
+			if not is_short and (point - before).cross(after - point) < 0.0:
+				continue
+			best = deviation
+			drop = i
 		if drop < 0:
 			break
 		wall.remove_at(drop)
@@ -613,9 +615,20 @@ static func _wall_contains_graph(wall: PackedVector2Array, graph: StreetGraph, s
 	for point: Vector2 in graph.positions:
 		if not Geometry2D.is_point_in_polygon(point, wall):
 			return false
+	var minimum := settings.min_wall_edge_length()
 	for i: int in wall.size():
-		if not _wall_edge_clears_graph(wall[i], wall[(i + 1) % wall.size()], graph, settings):
+		var next := wall[(i + 1) % wall.size()]
+		if wall[i].distance_to(next) < minimum or not _wall_edge_clears_graph(wall[i], next, graph, settings):
 			return false
+	var inner := LevelGeometry.wall_inner_face(wall)
+	var towers: Array[Vector3] = []
+	for i: int in wall.size():
+		var tower := LevelGeometry.tower_circle(wall, i, inner)
+		for other: Vector3 in towers:
+			var distance := Vector2(tower.x, tower.y).distance_to(Vector2(other.x, other.y))
+			if distance <= (tower.z + other.z) * TownGenSettings.TOWER_CLEARANCE_FACTOR:
+				return false
+		towers.append(tower)
 	return true
 
 

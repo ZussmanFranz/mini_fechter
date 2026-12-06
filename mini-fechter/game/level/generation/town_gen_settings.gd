@@ -7,6 +7,8 @@ extends Resource
 const MIN_STREET_WIDTH := 2.0 * Level.AGENT_RADIUS + 10.0
 
 const MIN_DENSITY_SCALE := 0.2
+const MIN_WALL_EDGE_IN_TOWER_DIAMETERS := 2.5
+const TOWER_CLEARANCE_FACTOR := 1.1
 
 # === Layout ===
 
@@ -29,7 +31,7 @@ const MIN_DENSITY_SCALE := 0.2
 @export_range(0.0, 1.0, 0.05) var wall_irregularity := 0.55
 ## Blends the street envelope toward a broad town body.
 @export_range(0.0, 1.0, 0.05) var wall_body_fill := 0.85
-## Target distance between wall vertices, in pixels.
+## Target distance between wall vertices, in pixels. Tower clearance sets a lower bound.
 @export_range(24.0, 160.0, 4.0) var wall_vertex_spacing := 90.0
 ## Number of entrances through the wall.
 @export_range(2, 6) var gate_count := 3
@@ -148,6 +150,12 @@ const MIN_DENSITY_SCALE := 0.2
 @export_range(1380.0, 50000.0, 100.0) var interior_min_parcel_area := 7200.0
 ## Maximum detached houses in one block.
 @export_range(1, 8) var interior_max_per_block := 2
+
+
+## Returns the edge length needed to leave room for towers at both ends.
+func min_wall_edge_length() -> float:
+	var diameter := 2.0 * LevelGeometry.WALL_THICKNESS * LevelGeometry.TOWER_RADIUS_RATIO
+	return maxf(wall_vertex_spacing, MIN_WALL_EDGE_IN_TOWER_DIAMETERS * diameter)
 
 
 ## Returns validation errors for settings, including values set outside the inspector.

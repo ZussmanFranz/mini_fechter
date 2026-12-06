@@ -12,6 +12,9 @@ extends RefCounted
 const WALL_THICKNESS := 24.0
 const WALL_CHUNK_LENGTH := WALL_THICKNESS * 2.0
 const WALL_CLIP_EPSILON := 0.001
+const WALL_RISE := Vector2(0.0, -14.0)
+const TOWER_RISE := Vector2(0.0, -22.0)
+const MIN_PARAPET_AREA := 1.0
 const TOWER_CENTER_T := 0.52
 const TOWER_RADIUS_RATIO := 0.72
 const GROUND_COLOR := Color("484c49")
@@ -212,6 +215,9 @@ static func _distance_to_inner_face(point: Vector2, inner_face: PackedVector2Arr
 static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 		wall_outline: PackedVector2Array, with_collision: bool) -> void:
 	var towers := wall_tower_polygons(wall_outline)
+	var roofs: Array[PackedVector2Array] = []
+	for tower: PackedVector2Array in towers:
+		roofs.append(_shifted(tower, TOWER_RISE))
 	var segments := wall_band_segments(wall_outline)
 	for i: int in segments.size():
 		var segment := segments[i]
@@ -227,10 +233,9 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 			obstacle.vertices = segment
 			body.add_child(obstacle)
 			parent.add_child(body)
-		_add_wall_chunks(parent, segment, towers[i], towers[(i + 1) % towers.size()])
+		_add_wall_chunks(parent, segment, towers[i], towers[(i + 1) % towers.size()], roofs)
 	for tower: PackedVector2Array in towers:
 		_add_shadow(shadows, tower)
-		var tower_rise := Vector2(0.0, -22.0)
 		var max_y := tower[0].y
 		for p: Vector2 in tower:
 			max_y = maxf(max_y, p.y)
@@ -241,13 +246,13 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 		visual.z_index = HOUSE_Z_INDEX
 		host.add_child(visual)
 		var shifted := _shifted(tower, shift)
-		_add_wall_faces(visual, shifted, tower_rise, WALL_COLOR.darkened(0.16))
+		_add_wall_faces(visual, shifted, TOWER_RISE, WALL_COLOR.darkened(0.16))
 		var roof := Polygon2D.new()
-		roof.polygon = _shifted(shifted, tower_rise)
+		roof.polygon = _shifted(shifted, TOWER_RISE)
 		roof.color = TOWER_ROOF_COLOR
 		visual.add_child(roof)
 		var rim := Line2D.new()
-		rim.points = _shifted(shifted, tower_rise)
+		rim.points = _shifted(shifted, TOWER_RISE)
 		rim.closed = true
 		rim.width = 1.5
 		rim.default_color = EDGE_COLOR
@@ -256,7 +261,8 @@ static func _add_curtain_wall(parent: Node2D, shadows: Node2D,
 
 
 static func _add_wall_chunks(parent: Node2D, segment: PackedVector2Array,
-		start_tower: PackedVector2Array, end_tower: PackedVector2Array) -> void:
+		start_tower: PackedVector2Array, end_tower: PackedVector2Array,
+		roofs: Array[PackedVector2Array]) -> void:
 	# Split only the paint. Collision and navigation keep the original band.
 	var length := maxf(segment[0].distance_to(segment[1]), segment[3].distance_to(segment[2]))
 	var count := maxi(1, ceili(length / WALL_CHUNK_LENGTH))
@@ -269,36 +275,49 @@ static func _add_wall_chunks(parent: Node2D, segment: PackedVector2Array,
 		])
 		for piece: PackedVector2Array in Geometry2D.clip_polygons(chunk, start_tower):
 			for footprint: PackedVector2Array in Geometry2D.clip_polygons(piece, end_tower):
-				_add_wall_chunk(parent, chunk, footprint)
+				_add_wall_chunk(parent, chunk, footprint, roofs)
 
 
-static func _add_wall_chunk(parent: Node2D, chunk: PackedVector2Array,
-		footprint: PackedVector2Array) -> void:
-	var rise := Vector2(0.0, -14.0)
+static func _add_wall_chunk(parent: Node2D, chunk: PackedVector2Array, footprint: PackedVector2Array,
+		roofs: Array[PackedVector2Array]) -> void:
 	var anchor := Vector2(0.0, _footprint_bounds(footprint).end.y)
 	var host := _house_host(parent, anchor)
 	var visual := Node2D.new()
 	visual.z_index = HOUSE_Z_INDEX
 	host.add_child(visual)
 	var center := _centroid(chunk) - anchor
-	var top := _visual(_shifted(footprint, rise - anchor), WALL_PARAPET_COLOR)
-	var outlines: Array[Line2D] = []
 	for i: int in footprint.size():
 		var a := footprint[i]
 		var b := footprint[(i + 1) % footprint.size()]
 		# Only the two original sides get a facade and rim, not the cut edges.
-		if not (_on_wall_side(a, b, chunk[0], chunk[1]) or _on_wall_side(a, b, chunk[2], chunk[3])):
+		if _on_wall_side(a, b, chunk[0], chunk[1]) or _on_wall_side(a, b, chunk[2], chunk[3]):
+			_add_wall_face(visual, a - anchor, b - anchor, center, WALL_RISE, WALL_COLOR.darkened(0.22))
+
+	# The footprint cut alone does not clear a roof after the two different lifts.
+	var tops: Array[PackedVector2Array] = [_shifted(footprint, WALL_RISE)]
+	var bounds := _footprint_bounds(tops[0])
+	for roof: PackedVector2Array in roofs:
+		if not bounds.intersects(_footprint_bounds(roof)):
 			continue
-		_add_wall_face(visual, a - anchor, b - anchor, center, rise, WALL_COLOR.darkened(0.22))
-		var outline := Line2D.new()
-		outline.points = PackedVector2Array([a + rise - anchor, b + rise - anchor])
-		outline.width = 1.5
-		outline.default_color = EDGE_COLOR
-		outline.antialiased = true
-		outlines.append(outline)
-	visual.add_child(top)
-	for outline: Line2D in outlines:
-		visual.add_child(outline)
+		var remaining: Array[PackedVector2Array] = []
+		for top: PackedVector2Array in tops:
+			remaining.append_array(Geometry2D.clip_polygons(top, roof))
+		tops = remaining
+	for top: PackedVector2Array in tops:
+		if absf(_signed_area(_shifted(top, -top[0]))) < MIN_PARAPET_AREA:
+			continue
+		visual.add_child(_visual(_shifted(top, -anchor), WALL_PARAPET_COLOR))
+		for i: int in top.size():
+			var a := top[i] - WALL_RISE
+			var b := top[(i + 1) % top.size()] - WALL_RISE
+			if not (_on_wall_side(a, b, chunk[0], chunk[1]) or _on_wall_side(a, b, chunk[2], chunk[3])):
+				continue
+			var outline := Line2D.new()
+			outline.points = PackedVector2Array([top[i] - anchor, top[(i + 1) % top.size()] - anchor])
+			outline.width = 1.5
+			outline.default_color = EDGE_COLOR
+			outline.antialiased = true
+			visual.add_child(outline)
 
 
 static func _on_wall_side(a: Vector2, b: Vector2, start: Vector2, end: Vector2) -> bool:

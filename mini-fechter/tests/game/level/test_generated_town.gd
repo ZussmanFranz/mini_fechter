@@ -491,6 +491,53 @@ func test_obstructions_do_not_overlap_across_presets() -> void:
 					assert_lte(overlap, 0.1, "%s: obstructions %d and %d overlap by %.2f px²" % [context, j, i, overlap])
 
 
+func test_parapets_clear_tower_roofs_after_lift() -> void:
+	var wall := PackedVector2Array([Vector2(120, 20), Vector2(220, 180), Vector2(20, 180)])
+	var parent := Node2D.new()
+	autofree(parent)
+	LevelGeometry.build(parent, _polygon_bounds(wall), [], false, null, wall)
+	var parapets: Array[PackedVector2Array] = []
+	var roofs: Array[PackedVector2Array] = []
+	for node: Node in parent.get_children():
+		var host := node as Node2D
+		if host == null or not host.y_sort_enabled:
+			continue
+		for child: Node in host.get_child(0).get_children():
+			var polygon := child as Polygon2D
+			if polygon == null:
+				continue
+			if polygon.color == LevelGeometry.WALL_PARAPET_COLOR:
+				parapets.append(host.transform * polygon.polygon)
+			elif polygon.color == LevelGeometry.TOWER_ROOF_COLOR:
+				roofs.append(host.transform * polygon.polygon)
+	assert_false(parapets.is_empty())
+	assert_eq(roofs.size(), wall.size())
+	for parapet: PackedVector2Array in parapets:
+		assert_gte(polygon_area(parapet), 1.0, "Discard parapet slivers")
+		for roof: PackedVector2Array in roofs:
+			assert_lt(_intersection_area(parapet, roof), 0.01, "Parapet must clear the lifted tower roof")
+
+
+func test_wall_edges_and_towers_have_clearance_across_presets() -> void:
+	var minimum := TownGenSettings.new().min_wall_edge_length()
+	for preset: Vector2 in PRESETS:
+		for seed_value: int in range(1, SEED_COUNT + 1):
+			var layout := layout_for(seed_value, preset)
+			var context := "preset %s seed %d" % [preset, seed_value]
+			assert_eq(layout.errors, PackedStringArray(), context)
+			var wall := layout.wall_outline
+			var inner := LevelGeometry.wall_inner_face(wall)
+			var towers: Array[Vector3] = []
+			for i: int in wall.size():
+				assert_gte(wall[i].distance_to(wall[(i + 1) % wall.size()]), minimum, context)
+				var tower := LevelGeometry.tower_circle(wall, i, inner)
+				for other: Vector3 in towers:
+					var distance := Vector2(tower.x, tower.y).distance_to(Vector2(other.x, other.y))
+					assert_gt(distance, (tower.z + other.z) * TownGenSettings.TOWER_CLEARANCE_FACTOR,
+							context + " tower clearance")
+				towers.append(tower)
+
+
 func test_baked_town_keeps_every_open_space_connected() -> void:
 	# The open-polygon connectivity check for towns: every navmesh polygon
 	# (street corridor, lane or yard) must connect to a start zone, so the
