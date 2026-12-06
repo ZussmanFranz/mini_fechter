@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://dordpr5dt31uy"]
+
+[ext_resource type="Script" uid="uid://dayhaml4fhcth" path="res://game/level/generation/generated_town.gd" id="1"]
+[ext_resource type="PackedScene" path="res://debug/debug_overlay.tscn" id="2"]
+[ext_resource type="Script" uid="uid://cfjjr3p4cww7o" path="res://game/level/generation/town_gen_settings.gd" id="3"]
+
+[sub_resource type="Resource" id="TownGenSettings_default"]
+script = ExtResource("3")
+seed = 4
+
+[sub_resource type="NavigationPolygon" id="NavigationPolygon_028wr"]
+
+[node name="GeneratedTown" type="Node2D" unique_id=892642567 node_paths=PackedStringArray("navigation_region")]
+script = ExtResource("1")
+settings = SubResource("TownGenSettings_default")
+camera_zoom = 0.5
+navigation_region = NodePath("NavigationRegion")
+
+[node name="NavigationRegion" type="NavigationRegion2D" parent="." unique_id=1467328434]
+navigation_polygon = SubResource("NavigationPolygon_028wr")
+
+[node name="DebugOverlay" parent="." unique_id=1758504237 instance=ExtResource("2")]
