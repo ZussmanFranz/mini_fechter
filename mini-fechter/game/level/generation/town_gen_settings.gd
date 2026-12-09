@@ -20,10 +20,23 @@ const TOWER_CLEARANCE_FACTOR := 1.1
 @export_range(1, 4) var plaza_count := 3
 ## Maximum length of a street graph edge, in pixels.
 @export_range(60.0, 200.0, 10.0) var max_edge_length := 200.0
-## Number of spawn points reserved per gang.
-@export_range(1, 20) var max_gang_size := StartZone.DEFAULT_MAX_GANG_SIZE
+## Number of spawn points reserved for team 0 (player's band).
+@export_range(1, 20) var player_gang_size := StartZone.DEFAULT_MAX_GANG_SIZE
+## Number of spawn points reserved for team 1 (enemy band).
+@export_range(1, 20) var enemy_gang_size := StartZone.DEFAULT_MAX_GANG_SIZE
 ## Minimum street distance between gang anchors, in pixels.
 @export_range(0.0, 4000.0) var min_start_distance := 0.0
+
+## Backward-compatible alias: setting it assigns both gangs equally.
+var max_gang_size: int:
+	get:
+		return maxi(player_gang_size, enemy_gang_size)
+	set(value):
+		player_gang_size = value
+		enemy_gang_size = value
+## Spawn counts for start zones 0 and 1.
+func get_gang_sizes() -> PackedInt32Array:
+	return PackedInt32Array([player_gang_size, enemy_gang_size])
 
 # === Wall and streets ===
 
@@ -164,7 +177,9 @@ func get_errors() -> PackedStringArray:
 		return PackedStringArray(["Town sides must be between 360 and 6000 px."])
 	if not (max_edge_length >= 60.0 and max_edge_length <= 200.0):
 		return PackedStringArray(["Street edge length limit is out of range."])
-	if not (max_gang_size >= 1 and max_gang_size <= 20 and plaza_count >= 1 and plaza_count <= 4 \
+	if not (player_gang_size >= 1 and player_gang_size <= 20 \
+			and enemy_gang_size >= 1 and enemy_gang_size <= 20 \
+			and plaza_count >= 1 and plaza_count <= 4 \
 			and min_start_distance >= 0.0 and min_start_distance <= 4000.0):
 		return PackedStringArray(["Invalid plaza count or start-zone settings."])
 	if not (density_scale >= MIN_DENSITY_SCALE and density_scale <= 2.0 \

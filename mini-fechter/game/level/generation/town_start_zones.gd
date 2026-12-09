@@ -14,8 +14,11 @@ static func build(layout: TownLayout, settings: TownGenSettings) -> void:
 		layout.errors.append("Both gang anchors must be connected to the town.")
 		return
 	var center_distances := LevelChecks.get_distances(graph, layout.center)
+	var gang_sizes := settings.get_gang_sizes()
 	var zones: Array[StartZone] = []
-	for id: int in layout.anchor_nodes:
+	for index: int in layout.anchor_nodes.size():
+		var id := layout.anchor_nodes[index]
+		var required := gang_sizes[index]
 		var toward := -1
 		var best := INF
 		for next: int in graph.get_neighbors(id):
@@ -26,13 +29,13 @@ static func build(layout: TownLayout, settings: TownGenSettings) -> void:
 		if toward < 0:
 			layout.errors.append("Gang anchor %d has no outgoing street." % id)
 			return
-		var zone := _place(graph, id, toward, settings.max_gang_size)
+		var zone := _place(graph, id, toward, required)
 		if zone == null:
-			layout.errors.append("Gang anchor %d cannot fit %d fighters." % [id, settings.max_gang_size])
+			layout.errors.append("Gang anchor %d cannot fit %d fighters." % [id, required])
 			return
 		zones.append(zone)
 	layout.errors.append_array(LevelChecks.check_zones(graph, zones,
-			settings.max_gang_size, settings.min_start_distance))
+			settings.max_gang_size, settings.min_start_distance, -1.0, gang_sizes))
 	if layout.errors.is_empty():
 		layout.start_zones = zones
 
