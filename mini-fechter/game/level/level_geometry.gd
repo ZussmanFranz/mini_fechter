@@ -18,7 +18,6 @@ const MIN_PARAPET_AREA := 1.0
 const TOWER_CENTER_T := 0.52
 const TOWER_RADIUS_RATIO := 0.72
 const GROUND_COLOR := Color("484c49")
-const OUTSKIRTS_COLOR := Color("2e3529")
 const WALL_COLOR := Color("51454b")
 const WALL_PARAPET_COLOR := Color("695d62")
 const TOWER_ROOF_COLOR := Color("3b4852")
@@ -48,11 +47,6 @@ static func build(parent: Node2D, bounds: Rect2, footprints: Array[PackedVector2
 	# house is drawn behind its roof.
 	parent.y_sort_enabled = true
 	var has_organic_wall := wall_outline.size() >= 3
-	if has_organic_wall:
-		var outskirts := _visual(Level.rect_outline(bounds.grow(WALL_THICKNESS)), OUTSKIRTS_COLOR)
-		outskirts.z_index = -4
-		outskirts.material = _ground_material(Color("343b2e"), Color("272d23"), 56.0, 0.10, 0.14)
-		parent.add_child(outskirts)
 	var ground_poly := wall_outline if has_organic_wall else Level.rect_outline(bounds)
 	var ground := _visual(ground_poly, GROUND_COLOR)
 	ground.z_index = -3
