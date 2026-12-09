@@ -1,29 +1,104 @@
 extends Level
+## Level that spawns both bands at start_zones, wires FollowCamera and
+## starts the match once navigation is ready.
 
 const CAPTAIN := preload("res://game/characters/captain.tscn")
+const FIGHTER := preload("res://game/characters/fighter.tscn")
 
-@export var spawn_captain := true
-## Below 1 pulls the camera back, above 1 pushes it in.
-@export_range(0.2, 3.0, 0.05) var camera_zoom := 1.0
+## Camera to bind to the captain and clamp to level bounds. If left empty, a
+## default FollowCamera is created at runtime.
+@export var camera: FollowCamera
+## Spawns both bands and starts the match once the level is ready.
+@export var spawn_teams: bool = true
+## Team sizes for authored levels (GeneratedTown reads them from TownGenSettings).
+@export_range(1, 20) var player_team_size: int = StartZone.DEFAULT_MAX_GANG_SIZE
+@export_range(1, 20) var enemy_team_size: int = StartZone.DEFAULT_MAX_GANG_SIZE
+
+## Backward-compatible alias used by existing level tests.
+var spawn_captain: bool:
+	get:
+		return spawn_teams
+	set(value):
+		spawn_teams = value
+
 
 func _ready() -> void:
-	if spawn_captain:
-		level_ready.connect(_spawn_captain, CONNECT_ONE_SHOT)
+	if spawn_teams:
+		level_ready.connect(_spawn_match, CONNECT_ONE_SHOT)
 	LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	super._ready()
 
-func _spawn_captain() -> void:
-	var captain := CAPTAIN.instantiate() as Character
-	captain.position = start_zones[0].spawn_points[0]
-	captain.facing = start_zones[0].facing
-	var camera := Camera2D.new()
-	camera.zoom = Vector2.ONE * camera_zoom
-	var world_bounds := global_transform * bounds
-	camera.limit_left = floori(world_bounds.position.x)
-	camera.limit_top = floori(world_bounds.position.y)
-	camera.limit_right = ceili(world_bounds.end.x)
-	camera.limit_bottom = ceili(world_bounds.end.y)
-	captain.add_child(camera)
-	add_child(captain)
-	if captain.navigation != null and captain.navigation.agent != null:
-		captain.navigation.agent.set_navigation_map(get_navigation_map())
+
+# === Overridable hooks ===
+
+func _get_team_sizes() -> PackedInt32Array:
+	return PackedInt32Array([player_team_size, enemy_team_size])
+
+
+# === Private ===
+
+func _spawn_match() -> void:
+	if start_zones.size() < 2:
+		push_error("WalkableLevel needs two start zones to spawn teams.")
+		return
+	GameState.reset()
+	var sizes := _get_team_sizes()
+	var captain := _spawn_team(0, start_zones[0], sizes[0], true)
+	_spawn_team(1, start_zones[1], sizes[1], false)
+	_setup_camera(captain)
+	GameState.start_match()
+
+
+## Spawns one band along zone.spawn_points (front to back) and returns its
+## leader (index 0: the captain for team 0, first fighter for team 1).
+func _spawn_team(team_id: int, zone: StartZone, count: int, with_captain: bool) -> Character:
+	var leader: Character = null
+	var facing := zone.facing.normalized()
+	if facing == Vector2.ZERO:
+		facing = Vector2.RIGHT
+	var spawns := order_front_to_back(zone.spawn_points, count, facing)
+	for i: int in spawns.size():
+		var is_captain := with_captain and i == 0
+		var scene := CAPTAIN if is_captain else FIGHTER
+		var character := scene.instantiate() as Character
+		character.name = "Captain" if is_captain else (
+				"Ally%d" % i if team_id == 0 else "Enemy%d" % (i + 1))
+		character.team_id = team_id
+		character.position = spawns[i]
+		character.facing = facing
+		add_child(character)
+		if character.navigation != null and character.navigation.agent != null:
+			character.navigation.agent.set_navigation_map(get_navigation_map())
+		if i == 0:
+			leader = character
+	return leader
+
+
+func _setup_camera(target: Character) -> void:
+	if camera == null:
+		camera = FollowCamera.new()
+		camera.name = "FollowCamera"
+		add_child(camera)
+	camera.target = target
+	camera.set_bounds(global_transform * bounds)
+	camera.snap_to_target()
+	camera.make_current()
+
+
+# === Pure helpers ===
+
+## Orders up to `limit` spawn points from front to back along `facing`, so the
+## leader (index 0) spawns at the head of the column without breaking the level
+## contract where StartZone.spawn_points[0] is the gate anchor.
+static func order_front_to_back(points: PackedVector2Array, limit: int,
+		facing: Vector2) -> Array[Vector2]:
+	var count := mini(limit, points.size())
+	var ordered: Array[Vector2] = []
+	for i: int in count:
+		ordered.append(points[i])
+	var direction := facing.normalized()
+	if direction == Vector2.ZERO:
+		return ordered
+	ordered.sort_custom(func(a: Vector2, b: Vector2) -> bool:
+		return a.dot(direction) > b.dot(direction))
+	return ordered
