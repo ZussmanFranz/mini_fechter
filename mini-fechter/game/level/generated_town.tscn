@@ -17,6 +17,7 @@ enemy_gang_size = null
 [node name="GeneratedTown" type="Node2D" unique_id=892642567 node_paths=PackedStringArray("camera", "navigation_region")]
 script = ExtResource("1")
 settings = SubResource("TownGenSettings_default")
+randomize_seed = true
 camera = NodePath("FollowCamera")
 navigation_region = NodePath("NavigationRegion")
 
