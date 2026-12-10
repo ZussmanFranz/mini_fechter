@@ -68,7 +68,8 @@ func get_cost(agent: Object) -> float:
 
 func enter(agent: Object) -> void:
 	_destination = Vector2.INF
-	_reset_stall()
+	var body := (agent as GoapAgent).character
+	_reset_stall(body.global_position if body != null else Vector2.INF)
 	_repath(agent as GoapAgent)
 
 
@@ -177,7 +178,7 @@ func _repath(me: GoapAgent) -> void:
 	var next_destination := body.navigation.get_closest_point(point)
 	if _mode != Mode.MEMORY or not _destination.is_finite() \
 			or _destination.distance_to(next_destination) > DESTINATION_SHIFT_RESET:
-		_reset_stall()
+		_reset_stall(body.global_position)
 	_destination = next_destination
 	body.navigation.move_to(_destination)
 
@@ -212,8 +213,8 @@ func _is_memory_stalled(body: Character, delta: float, tuning: AgentTuning) -> b
 	return false
 
 
-func _reset_stall() -> void:
-	_stall_anchor = Vector2.INF
+func _reset_stall(anchor: Vector2 = Vector2.INF) -> void:
+	_stall_anchor = anchor
 	_move_stall_time = 0.0
 	_near_best_distance = INF
 	_near_stall_time = 0.0

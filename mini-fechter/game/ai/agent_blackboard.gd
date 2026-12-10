@@ -32,3 +32,10 @@ var in_danger: bool = false
 ## Short-lived risk spike from taking a clean hit or having the guard broken.
 ## Decays over time (faster for braver fighters) and stands still on pause.
 var hit_shock: float = 0.0
+
+
+# === Shared (injected by level / controller) ===
+
+## Shared street-patrol memory of this character's band. Null on levels without
+## a StreetGraph (e.g. unit-test arenas).
+var gang_knowledge: GangKnowledge = null

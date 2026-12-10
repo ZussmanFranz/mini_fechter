@@ -9,8 +9,6 @@
 [sub_resource type="Resource" id="TownGenSettings_default"]
 script = ExtResource("3")
 seed = 4
-player_gang_size = null
-enemy_gang_size = null
 
 [sub_resource type="NavigationPolygon" id="NavigationPolygon_028wr"]
 

@@ -146,8 +146,34 @@ extends Resource
 @export_range(0.5, 20.0, 0.5, "suffix:s") var retreat_timeout: float = 3.0
 
 
+@export_group("Patrol")
+## Cost of patrolling one street node.
+@export_range(0.0, 10.0, 0.05) var patrol_cost: float = 1.0
+## Upper cap on node staleness in seconds (unvisited nodes use this value).
+@export_range(5.0, 300.0, 5.0, "suffix:s") var patrol_max_staleness: float = 60.0
+## Score added per second of staleness.
+@export_range(0.0, 10.0, 0.1) var patrol_staleness_weight: float = 1.0
+## Score subtracted per pixel of distance to a candidate node.
+@export_range(0.0, 1.0, 0.005) var patrol_distance_penalty: float = 0.04
+## Score bonus for plazas (important hubs to check).
+@export_range(0.0, 50.0, 0.5) var patrol_square_bonus: float = 6.0
+## Score bonus for street crossings.
+@export_range(0.0, 50.0, 0.5) var patrol_crossing_bonus: float = 2.0
+## Random score spread added when picking a patrol node so fighters split
+## naturally at forks instead of marching in a single file.
+@export_range(0.0, 50.0, 0.5) var patrol_score_jitter: float = 12.0
+## Graph nodes within this distance of a fighter are marked freshly visited.
+@export_range(10.0, 300.0, 5.0, "suffix:px") var patrol_visit_radius: float = 80.0
+## Within this distance of the target node counts as arrived.
+@export_range(10.0, 200.0, 5.0, "suffix:px") var patrol_arrival_radius: float = 40.0
+## Seconds without physical movement while patrolling before giving up the node.
+@export_range(0.2, 10.0, 0.1, "suffix:s") var patrol_stall_timeout: float = 1.5
+
+
 @export_group("Goals")
 ## How strong fear counts against risk in the Survive goal: fear × risk × this.
 @export_range(0.0, 10.0, 0.1) var survive_weight: float = 2.0
+## Priority of patrolling streets when there is no order or fight.
+@export_range(0.0, 1.0, 0.05) var patrol_priority: float = 0.3
 ## Priority of "do nothing". Lowest, so any actionable goal wins.
 @export_range(0.0, 1.0, 0.05) var idle_priority: float = 0.1

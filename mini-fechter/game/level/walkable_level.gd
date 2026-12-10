@@ -1,9 +1,10 @@
 extends Level
 ## Level that spawns both bands at start_zones, wires FollowCamera and
-## starts the match once navigation is ready.
+## GangKnowledge, and starts the match once navigation is ready.
 
 const CAPTAIN := preload("res://game/characters/captain.tscn")
 const FIGHTER := preload("res://game/characters/fighter.tscn")
+const CAPTAIN_VISIT_RADIUS := 80.0
 
 ## Camera to bind to the captain and clamp to level bounds. If left empty, a
 ## default FollowCamera is created at runtime.
@@ -21,12 +22,29 @@ var spawn_captain: bool:
 	set(value):
 		spawn_teams = value
 
+var _gang_knowledge: Dictionary[int, GangKnowledge] = {}
+var _player_captain: Character = null
+
 
 func _ready() -> void:
 	if spawn_teams:
 		level_ready.connect(_spawn_match, CONNECT_ONE_SHOT)
 	LevelGeometry.build(self, bounds, building_footprints, true, street_graph, wall_outline)
 	super._ready()
+
+
+func _physics_process(delta: float) -> void:
+	for team_id: int in _gang_knowledge:
+		_gang_knowledge[team_id].tick(delta)
+	if is_instance_valid(_player_captain) and _player_captain.is_alive():
+		var knowledge: GangKnowledge = _gang_knowledge.get(_player_captain.team_id)
+		if knowledge != null:
+			knowledge.mark_nearby_visited(_player_captain.global_position, CAPTAIN_VISIT_RADIUS)
+
+
+## Shared patrol knowledge for the given team, or null if none.
+func get_gang_knowledge(team_id: int) -> GangKnowledge:
+	return _gang_knowledge.get(team_id)
 
 
 # === Overridable hooks ===
@@ -42,10 +60,14 @@ func _spawn_match() -> void:
 		push_error("WalkableLevel needs two start zones to spawn teams.")
 		return
 	GameState.reset()
+	_gang_knowledge.clear()
+	if street_graph != null:
+		_gang_knowledge[0] = GangKnowledge.new(street_graph, global_transform)
+		_gang_knowledge[1] = GangKnowledge.new(street_graph, global_transform)
 	var sizes := _get_team_sizes()
-	var captain := _spawn_team(0, start_zones[0], sizes[0], true)
+	_player_captain = _spawn_team(0, start_zones[0], sizes[0], true)
 	_spawn_team(1, start_zones[1], sizes[1], false)
-	_setup_camera(captain)
+	_setup_camera(_player_captain)
 	GameState.start_match()
 
 
@@ -57,6 +79,7 @@ func _spawn_team(team_id: int, zone: StartZone, count: int, with_captain: bool) 
 	if facing == Vector2.ZERO:
 		facing = Vector2.RIGHT
 	var spawns := order_front_to_back(zone.spawn_points, count, facing)
+	var knowledge: GangKnowledge = _gang_knowledge.get(team_id)
 	for i: int in spawns.size():
 		var is_captain := with_captain and i == 0
 		var scene := CAPTAIN if is_captain else FIGHTER
@@ -69,6 +92,9 @@ func _spawn_team(team_id: int, zone: StartZone, count: int, with_captain: bool) 
 		add_child(character)
 		if character.navigation != null and character.navigation.agent != null:
 			character.navigation.agent.set_navigation_map(get_navigation_map())
+		var ai := character.get_controller() as AIController
+		if ai != null and knowledge != null:
+			ai.set_gang_knowledge(knowledge)
 		if i == 0:
 			leader = character
 	return leader

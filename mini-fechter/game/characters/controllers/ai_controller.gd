@@ -14,6 +14,8 @@ extends CharacterController
 ## The brain. Null for subclasses that do without one (SparringController).
 var agent: GoapAgent = null
 
+var _gang_knowledge: GangKnowledge = null
+
 
 func _on_setup() -> void:
 	if character.navigation == null:
@@ -39,6 +41,13 @@ func tick(delta: float) -> void:
 
 # === Commands ===
 
+## Injects the band's shared street knowledge. Safe before or after setup().
+func set_gang_knowledge(knowledge: GangKnowledge) -> void:
+	_gang_knowledge = knowledge
+	if agent != null:
+		agent.blackboard.gang_knowledge = knowledge
+
+
 ## TEMPORARY: direct move order. Stage 5 replaces it with orders injected into
 ## the GOAP agent as goals; keep callers few so the switch stays cheap.
 ## While the agent runs a moving action, that action overrides the order.
@@ -54,11 +63,13 @@ func command_move_to(world_position: Vector2) -> void:
 ## null for a controller without GOAP.
 func _create_agent() -> GoapAgent:
 	var new_agent := GoapAgent.new(character, tuning)
+	new_agent.blackboard.gang_knowledge = _gang_knowledge
 	# Order matters: later sensors read what earlier ones chose.
 	new_agent.sensors.append_array([
 		TargetSensor.new(),
 		CombatSensor.new(),
 		DangerSensor.new(),
+		PatrolSensor.new(),
 	])
 	new_agent.actions.append_array([
 		ApproachAction.new(),
@@ -66,10 +77,12 @@ func _create_agent() -> GoapAgent:
 		WaitAction.new(),
 		GuardAction.new(),
 		RetreatAction.new(),
+		PatrolAction.new(),
 	])
 	new_agent.goals.append_array([
 		KillGoal.new(),
 		SurviveGoal.new(),
+		PatrolGoal.new(),
 		IdleGoal.new(),
 	])
 	return new_agent
