@@ -48,7 +48,7 @@ var blackboard: AgentBlackboard = AgentBlackboard.new()
 var tuning: AgentTuning = null
 var planner: GoapPlanner = GoapPlanner.new()
 ## Filled once by the owner before the first tick. Each agent owns its own
-## action instances: actions keep per-run state.
+## action and sensor instances: they may keep per-agent state.
 var goals: Array[GoapGoal] = []
 var actions: Array[GoapAction] = []
 ## Called in this order at every think.
@@ -89,6 +89,8 @@ func start(first_think_delay: float = -1.0) -> void:
 			else randf() * tuning.think_interval
 	if character != null:
 		character.hit_received.connect(_on_character_hit_received)
+	for sensor in sensors:
+		sensor.start(self)
 
 
 ## Stops thinking and leaves the current action (calling its exit()).
@@ -101,6 +103,8 @@ func stop() -> void:
 	_plan = null
 	_step = 0
 	_pending_reason = &""
+	for sensor in sensors:
+		sensor.stop(self)
 	if character != null and character.hit_received.is_connected(_on_character_hit_received):
 		character.hit_received.disconnect(_on_character_hit_received)
 
@@ -114,12 +118,12 @@ func tick(delta: float) -> void:
 	if not _is_running:
 		return
 	_clock += delta
-	_decay_hit_shock(delta)
 	_think_left -= delta
 	var urgent := _pending_reason != &"" and _can_interrupt()
 	if _think_left <= 0.0 or urgent:
 		think()
 	_tick_current_action(delta)
+
 
 # === Thinking ===
 
@@ -178,6 +182,7 @@ func get_last_replan_reason() -> StringName:
 ## Recent replans, oldest first: "time reason plan".
 func get_replan_log() -> Array[String]:
 	return _replan_log.duplicate()
+
 
 ## Own time advanced by tick(); stands still during the tactical pause.
 func get_clock() -> float:
@@ -290,13 +295,6 @@ func _check_fact_is_sensed(key: StringName, user: String) -> void:
 	push_warning("GoapAgent '%s': fact '%s' needed by %s is written by no sensor."
 			% [who, key, user])
 
-func _decay_hit_shock(delta: float) -> void:
-	if blackboard.hit_shock <= 0.0:
-		return
-	var courage: float = character.stats.get_courage() \
-			if character != null and character.stats != null else 1.0
-	blackboard.hit_shock = maxf(
-			blackboard.hit_shock - tuning.hit_shock_decay * maxf(courage, 0.1) * delta, 0.0)
 
 # === Private: acting ===
 
@@ -328,13 +326,5 @@ func _exit_current_action() -> void:
 
 # === Signal handlers ===
 
-func _on_character_hit_received(_hit: HitData, outcome: HitOutcome) -> void:
-	if outcome != null:
-		match outcome.result:
-			HitOutcome.Result.HIT:
-				blackboard.hit_shock = minf(
-						blackboard.hit_shock + tuning.hit_shock_amount, tuning.hit_shock_max)
-			HitOutcome.Result.GUARD_BROKEN:
-				blackboard.hit_shock = minf(
-						blackboard.hit_shock + tuning.guard_break_shock, tuning.hit_shock_max)
+func _on_character_hit_received(_hit: HitData, _outcome: HitOutcome) -> void:
 	request_replan(REASON_HIT_RECEIVED)

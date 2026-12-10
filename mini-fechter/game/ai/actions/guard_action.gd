@@ -74,6 +74,7 @@ func enter(agent: Object) -> void:
 	if body.navigation != null:
 		body.navigation.stop()
 	body.set_guarding(true)
+	body.call_for_help(_nearest_threat(body.global_position, me.blackboard.threats))
 	_update_look(me)
 
 
@@ -129,9 +130,9 @@ func _update_look(me: GoapAgent) -> void:
 	var body := me.character
 	if body == null or body.locomotion == null:
 		return
-	var look := _nearest_threat_position(body.global_position, me.blackboard.threats)
-	if look != Vector2.INF:
-		body.locomotion.set_look_target(look)
+	var threat := _nearest_threat(body.global_position, me.blackboard.threats)
+	if threat != null:
+		body.locomotion.set_look_target(threat.global_position)
 	elif me.blackboard.target != null:
 		body.locomotion.set_look_target(me.blackboard.target.global_position)
 	else:
@@ -145,8 +146,8 @@ static func _has_living_threat(threats: Array[Character]) -> bool:
 	return false
 
 
-static func _nearest_threat_position(from: Vector2, threats: Array[Character]) -> Vector2:
-	var nearest := Vector2.INF
+static func _nearest_threat(from: Vector2, threats: Array[Character]) -> Character:
+	var nearest: Character = null
 	var best := INF
 	for threat in threats:
 		if not is_instance_valid(threat) or not threat.is_alive():
@@ -154,5 +155,5 @@ static func _nearest_threat_position(from: Vector2, threats: Array[Character]) -
 		var distance := from.distance_squared_to(threat.global_position)
 		if distance < best:
 			best = distance
-			nearest = threat.global_position
+			nearest = threat
 	return nearest

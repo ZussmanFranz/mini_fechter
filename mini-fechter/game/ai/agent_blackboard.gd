@@ -29,9 +29,6 @@ var allies: Array[Character] = []
 var risk: float = 0.0
 ## Persisted danger flag for hysteresis between danger_enter and danger_exit.
 var in_danger: bool = false
-
-# === GoapAgent ===
-
 ## Short-lived risk spike from taking a clean hit or having the guard broken.
 ## Decays over time (faster for braver fighters) and stands still on pause.
 var hit_shock: float = 0.0

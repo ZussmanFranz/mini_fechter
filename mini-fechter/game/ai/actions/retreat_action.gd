@@ -69,8 +69,9 @@ func enter(agent: Object) -> void:
 	_repath_left = 0.0
 	_frame = -1
 	me.character.set_guarding(false)
+	me.character.call_for_help(_nearest_threat(me.character.global_position, me.blackboard))
 	_repath(me)
-
+	
 
 func tick(agent: Object, delta: float) -> Status:
 	var me := agent as GoapAgent
@@ -308,3 +309,17 @@ func _path_length_of(path: PackedVector2Array) -> float:
 	for i in range(1, path.size()):
 		length += path[i - 1].distance_to(path[i])
 	return length
+
+
+func _nearest_threat(from: Vector2, blackboard: AgentBlackboard) -> Character:
+	var nearest: Character = null
+	var best := INF
+	for list: Array[Character] in [blackboard.threats, blackboard.distant_enemies]:
+		for enemy in list:
+			if not is_instance_valid(enemy) or not enemy.is_alive():
+				continue
+			var distance := from.distance_squared_to(enemy.global_position)
+			if distance < best:
+				best = distance
+				nearest = enemy
+	return nearest
