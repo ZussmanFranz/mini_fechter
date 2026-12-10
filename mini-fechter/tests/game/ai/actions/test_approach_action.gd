@@ -121,6 +121,24 @@ func test_valid_with_a_target_and_navigation() -> void:
 	assert_true(ApproachAction.new().is_valid(agent))
 
 
+func test_memory_approach_gives_up_and_forgets_when_stalled() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0, Helpers.FighterScene)
+	var enemy := Helpers.spawn(self, Vector2(500, 0), 1)
+	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
+	me.perception.report_character(enemy, Vector2(100, 0), 0.0, 10.0)
+	var agent := Helpers.make_agent(me)
+	agent.tuning.memory_stall_timeout = 0.4
+	TargetSensor.new().sense(agent, WorldState.new())
+
+	var action := ApproachAction.new()
+	action.enter(agent)
+	# Fighter does not move (blocked by allies): stalls and forgets the stale trail.
+	assert_eq(action.tick(agent, 0.2), GoapAction.Status.RUNNING)
+	assert_eq(action.tick(agent, 0.25), GoapAction.Status.FAILED)
+	assert_false(me.perception.is_known(enemy))
+	action.exit(agent)
+
+
 # === Private ===
 
 func _mode(to_me: Vector2, visible: bool) -> Mode:
