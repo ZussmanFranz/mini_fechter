@@ -1,0 +1,7 @@
+[gd_resource type="Resource" script_class="CharacterStats" format=3 uid="uid://f5xyi2umnv4m"]
+
+[ext_resource type="Script" uid="uid://byesvlsrx8xwe" path="res://game/characters/character_stats.gd" id="1_stats"]
+
+[resource]
+script = ExtResource("1_stats")
+comms_range = 700.0

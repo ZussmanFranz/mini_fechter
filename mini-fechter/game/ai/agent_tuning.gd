@@ -75,6 +75,12 @@ extends Resource
 @export_range(0.05, 2.0, 0.05, "suffix:s") var repath_interval: float = 0.3
 ## Cost of Approach per pixel to the target, on top of its base cost of 1.
 @export_range(0.0, 1.0, 0.001) var approach_cost_per_px: float = 0.01
+## Seconds without progress toward a remembered spot (e.g. blocked by allies
+## already standing on it) before giving up the stale trail.
+@export_range(0.1, 5.0, 0.1, "suffix:s") var memory_stall_timeout: float = 0.6
+## Within this distance of a remembered spot, with clear line of sight to it,
+## circling around allies without getting closer counts as stalled too.
+@export_range(20.0, 200.0, 4.0, "suffix:px") var memory_check_radius: float = 64.0
 
 
 @export_group("Attack")
