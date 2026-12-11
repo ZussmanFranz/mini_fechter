@@ -31,6 +31,7 @@ var spawn_captain: bool:
 
 var _gang_knowledge: Dictionary[int, GangKnowledge] = {}
 var _player_captain: Character = null
+var _tactical_pause: TacticalPauseController = null
 
 
 func _ready() -> void:
@@ -82,6 +83,7 @@ func _spawn_match() -> void:
 	_player_captain = _spawn_team(0, start_zones[0], sizes[0], true, _resolve_player_band())
 	_spawn_team(1, start_zones[1], sizes[1], false, _resolve_enemy_band())
 	_setup_camera(_player_captain)
+	_setup_tactical_pause(_player_captain)
 	GameState.start_match()
 
 
@@ -158,6 +160,14 @@ func _setup_camera(target: Character) -> void:
 	camera.set_bounds(global_transform * bounds)
 	camera.snap_to_target()
 	camera.make_current()
+
+
+func _setup_tactical_pause(captain: Character) -> void:
+	if _tactical_pause == null:
+		_tactical_pause = TacticalPauseController.new()
+		_tactical_pause.name = "TacticalPauseController"
+		add_child(_tactical_pause)
+	_tactical_pause.setup(captain)
 
 
 # === Pure helpers ===

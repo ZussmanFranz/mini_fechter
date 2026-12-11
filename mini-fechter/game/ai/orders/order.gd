@@ -59,11 +59,22 @@ func get_protection_radius(_tuning: AgentTuning) -> float:
 
 
 ## Target-selection score bonus for TargetSensor (higher = higher priority
-## enemy to engage under this order). Strictly uses coordinates already known
-## to the fighter's own PerceptionComponent.
+## enemy to engage under this order), scaled by fighter loyalty.
 func score_target(_enemy_position: Vector2, _my_position: Vector2,
-		_perception: PerceptionComponent, _tuning: AgentTuning) -> float:
+		_perception: PerceptionComponent, _tuning: AgentTuning,
+		_loyalty: float = 1.0) -> float:
 	return 0.0
+
+
+## Scores a specific known enemy candidate for TargetSensor. Defaults to
+## positional score_target() using the fighter's perceived position.
+func score_candidate_target(candidate: Character, my_position: Vector2,
+		perception: PerceptionComponent, tuning: AgentTuning,
+		loyalty: float = 1.0) -> float:
+	if candidate == null or perception == null:
+		return 0.0
+	return score_target(perception.get_last_known_position(candidate),
+			my_position, perception, tuning, loyalty)
 
 
 ## True for orders that auto-clear once completed (AttackOrder).

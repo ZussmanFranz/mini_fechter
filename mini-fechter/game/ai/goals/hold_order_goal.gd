@@ -27,23 +27,27 @@ func _compute_priority(agent: GoapAgent, order: Order) -> float:
 	elif dist <= leash * RETURN_SETTLE_FACTOR:
 		_returning = false
 	var target_threatening := _is_target_near_anchor(agent, order)
-	return priority_for_distance(dist, agent.tuning, _returning, target_threatening)
+	return priority_for_distance(dist, agent.tuning, _get_loyalty(agent),
+			_returning, target_threatening)
 
 
-## Pure priority rule: ramps smoothly from order_hold_priority at comfort
-## radius to order_hold_return_priority at leash, relaxed while engaging an
-## enemy inside the post's protection radius.
+## Pure priority rule: ramps proportionally from order_hold_priority at comfort
+## radius to order_hold_return_priority at leash (and keeps rising beyond),
+## scaled by loyalty and relaxed while engaging a threat inside the post zone.
 static func priority_for_distance(distance: float, tuning: AgentTuning,
-		returning: bool = false, target_threatening: bool = false) -> float:
+		loyalty: float = 1.0, returning: bool = false,
+		target_threatening: bool = false) -> float:
 	var comfort := tuning.order_hold_radius
 	var leash := maxf(tuning.order_hold_leash_radius, comfort + 1.0)
 	var t := clampf((distance - comfort) / (leash - comfort), 0.0, 1.0)
 	var weight := lerpf(tuning.order_hold_priority, tuning.order_hold_return_priority, t)
+	if distance > leash:
+		weight += 0.25 * clampf((distance - leash) / leash, 0.0, 1.0)
 	if returning:
 		weight += HYSTERESIS_BONUS
 	if target_threatening:
-		weight = minf(weight, tuning.order_hold_priority + 0.15)
-	return weight
+		weight = minf(weight, tuning.order_hold_priority + 0.1)
+	return weight * maxf(loyalty, 0.0)
 
 
 static func _is_target_near_anchor(agent: GoapAgent, order: Order) -> bool:

@@ -67,6 +67,8 @@ func _choose_target(me: Character, current: Character, order: Order,
 			best_score = score
 	if best == null:
 		return null
+	if order is AttackOrder and (order as AttackOrder).target == best and best != current:
+		return best
 	if current != null and not should_switch(current_score, best_score,
 			tuning.target_switch_margin):
 		return current
@@ -82,5 +84,7 @@ func _score(me: Character, other: Character, order: Order, tuning: AgentTuning) 
 	var is_open := is_visible and CombatSensor.is_open_to(me, other)
 	var order_bonus := 0.0
 	if order != null and order.is_valid():
-		order_bonus = order.score_target(known_pos, me.global_position, perception, tuning)
+		var loyalty := me.stats.loyalty if me.stats != null else 1.0
+		order_bonus = order.score_candidate_target(
+				other, me.global_position, perception, tuning, loyalty)
 	return score_candidate(distance, is_visible, is_open, tuning, order_bonus)

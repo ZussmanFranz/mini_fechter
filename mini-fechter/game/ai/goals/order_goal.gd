@@ -39,3 +39,9 @@ static func _distance_to_anchor(agent: GoapAgent, order: Order) -> float:
 	if not anchor.is_finite():
 		return 0.0
 	return agent.character.global_position.distance_to(anchor)
+
+
+static func _get_loyalty(agent: GoapAgent) -> float:
+	if agent != null and agent.character != null and agent.character.stats != null:
+		return maxf(agent.character.stats.loyalty, 0.0)
+	return 1.0

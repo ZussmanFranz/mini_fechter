@@ -43,15 +43,25 @@ func get_radius(tuning: AgentTuning) -> float:
 
 
 func score_target(enemy_position: Vector2, _my_position: Vector2,
-		perception: PerceptionComponent, tuning: AgentTuning) -> float:
+		perception: PerceptionComponent, tuning: AgentTuning,
+		loyalty: float = 1.0) -> float:
 	var anchor := get_anchor(perception)
 	if not anchor.is_finite():
 		return 0.0
 	var dist := enemy_position.distance_to(anchor)
-	var focus_r := maxf(get_radius(tuning) * 2.0, 140.0)
+	var focus_r := maxf(get_radius(tuning) * 2.5, 160.0)
 	if dist > focus_r:
 		return 0.0
-	return tuning.order_protect_target_bonus * 0.5 * (1.0 - dist / focus_r)
+	return tuning.order_protect_target_bonus * 0.75 * (1.0 - dist / focus_r) * maxf(loyalty, 0.0)
+
+
+func score_candidate_target(candidate: Character, my_position: Vector2,
+		perception: PerceptionComponent, tuning: AgentTuning,
+		loyalty: float = 1.0) -> float:
+	var bonus := super.score_candidate_target(candidate, my_position, perception, tuning, loyalty)
+	if candidate != null and candidate == target:
+		bonus += tuning.order_attack_target_bonus * maxf(loyalty, 0.0)
+	return bonus
 
 
 func is_one_shot() -> bool:

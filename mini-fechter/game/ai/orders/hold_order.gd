@@ -33,14 +33,15 @@ func get_protection_radius(tuning: AgentTuning) -> float:
 
 
 func score_target(enemy_position: Vector2, _my_position: Vector2,
-		_perception: PerceptionComponent, tuning: AgentTuning) -> float:
+		_perception: PerceptionComponent, tuning: AgentTuning,
+		loyalty: float = 1.0) -> float:
 	var protect_r := get_protection_radius(tuning)
 	if protect_r <= 0.0 or not position.is_finite():
 		return 0.0
 	var dist := enemy_position.distance_to(position)
 	if dist > protect_r:
 		return 0.0
-	return tuning.order_protect_target_bonus * (1.0 - dist / protect_r)
+	return tuning.order_protect_target_bonus * (1.0 - dist / protect_r) * maxf(loyalty, 0.0)
 
 
 func get_debug_color() -> Color:
