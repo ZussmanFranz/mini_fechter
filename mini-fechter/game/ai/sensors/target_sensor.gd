@@ -5,7 +5,8 @@ extends AgentSensor
 ##
 ## Candidates are living enemies the character sees or remembers. Each gets a
 ## score (lower is better): the distance to where it is believed to be, plus a
-## penalty if it is only remembered, minus a bonus if it is open to a hit.
+## penalty if it is only remembered, minus a bonus if it is open to a hit, and
+## minus any tactical priority bonus from the active Order.
 ## The current target is kept until another one is better by a margin.
 
 
@@ -14,7 +15,7 @@ func sense(agent: GoapAgent, world: WorldState) -> void:
 	var blackboard := agent.blackboard
 	var target: Character = null
 	if me != null and me.perception != null:
-		target = _choose_target(me, blackboard.target, agent.tuning)
+		target = _choose_target(me, blackboard.target, blackboard.order, agent.tuning)
 
 	blackboard.target = target
 	blackboard.target_visible = target != null and me.perception.can_see(target)
@@ -30,8 +31,8 @@ func sense(agent: GoapAgent, world: WorldState) -> void:
 
 ## Score of a candidate, lower is better.
 static func score_candidate(distance: float, is_visible: bool, is_open: bool,
-		tuning: AgentTuning) -> float:
-	var score := distance
+		tuning: AgentTuning, order_bonus: float = 0.0) -> float:
+	var score := distance - order_bonus
 	if not is_visible:
 		score += tuning.unseen_target_penalty
 	if is_open:
@@ -50,14 +51,15 @@ static func should_switch(current_score: float, best_score: float, margin: float
 
 # === Private ===
 
-func _choose_target(me: Character, current: Character, tuning: AgentTuning) -> Character:
+func _choose_target(me: Character, current: Character, order: Order,
+		tuning: AgentTuning) -> Character:
 	var best: Character = null
 	var best_score := INF
 	var current_score := INF
 	for other in me.perception.get_known_characters():
 		if not GameState.are_enemies(me.team_id, other.team_id):
 			continue
-		var score := _score(me, other, tuning)
+		var score := _score(me, other, order, tuning)
 		if other == current:
 			current_score = score
 		if score < best_score:
@@ -71,10 +73,14 @@ func _choose_target(me: Character, current: Character, tuning: AgentTuning) -> C
 	return best
 
 
-func _score(me: Character, other: Character, tuning: AgentTuning) -> float:
+func _score(me: Character, other: Character, order: Order, tuning: AgentTuning) -> float:
 	var perception := me.perception
 	var is_visible := perception.can_see(other)
-	var distance := me.global_position.distance_to(perception.get_last_known_position(other))
+	var known_pos := perception.get_last_known_position(other)
+	var distance := me.global_position.distance_to(known_pos)
 	# The state of a remembered enemy is unknown: no open bonus for it.
 	var is_open := is_visible and CombatSensor.is_open_to(me, other)
-	return score_candidate(distance, is_visible, is_open, tuning)
+	var order_bonus := 0.0
+	if order != null and order.is_valid():
+		order_bonus = order.score_target(known_pos, me.global_position, perception, tuning)
+	return score_candidate(distance, is_visible, is_open, tuning, order_bonus)

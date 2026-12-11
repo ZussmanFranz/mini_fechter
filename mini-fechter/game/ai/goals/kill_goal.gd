@@ -5,9 +5,9 @@ extends GoapGoal
 ## charge across the street into a distant enemy just because Retreat hit a wall,
 ## and instead holds ground until the enemy closes in or leaves.
 ##
-## The target_dead fact is written false by TargetSensor and never by a sensor
-## after a kill, so this goal stays unmet while the target lives; when it dies,
-## TargetSensor picks a new one or drops it, and the goal goes invalid.
+## Priority equals character.stats.aggression when acting freely, and rises
+## smoothly when bound by an order and an enemy closes into melee/self-defense
+## range, so close-quarters survival outweighs returning to a distant station.
 
 
 func _init() -> void:
@@ -29,4 +29,23 @@ func get_priority(agent: Object) -> float:
 	var me := agent as GoapAgent
 	if me.character == null or me.character.stats == null:
 		return 0.0
-	return me.character.stats.aggression
+	var dist := INF
+	if me.blackboard.target_position.is_finite():
+		dist = me.character.global_position.distance_to(me.blackboard.target_position)
+	return priority_for(me.character.stats.aggression, dist,
+			not me.blackboard.threats.is_empty(), me.blackboard.has_order(), me.tuning)
+
+
+## Pure priority rule: base aggression, plus close-range self-defense urgency
+## when an active order would otherwise pull the fighter away mid-melee.
+static func priority_for(aggression: float, target_distance: float,
+		has_immediate_threat: bool, has_order: bool, tuning: AgentTuning) -> float:
+	var priority := aggression
+	if not has_order:
+		return priority
+	var defense_r := tuning.kill_self_defense_radius
+	if defense_r > 0.0 and is_finite(target_distance) and target_distance < defense_r:
+		priority += tuning.kill_self_defense_bonus * (1.0 - target_distance / defense_r)
+	elif has_immediate_threat:
+		priority += tuning.kill_self_defense_bonus * 0.5
+	return priority
