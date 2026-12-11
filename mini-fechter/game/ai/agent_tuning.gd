@@ -173,6 +173,52 @@ extends Resource
 @export_range(0.2, 10.0, 0.1, "suffix:s") var patrol_stall_timeout: float = 1.5
 
 
+@export_group("Orders")
+## Cost of moving to an order station or holding station.
+@export_range(0.0, 10.0, 0.05) var order_action_cost: float = 1.0
+## Default radius around a HOLD point considered "on station".
+@export_range(20.0, 300.0, 5.0, "suffix:px") var order_hold_radius: float = 80.0
+## Distance from a HOLD point where returning to station reaches full priority.
+@export_range(80.0, 600.0, 10.0, "suffix:px") var order_hold_leash_radius: float = 200.0
+## Enemies within this distance of a HOLD point count as threatening the post.
+@export_range(60.0, 400.0, 10.0, "suffix:px") var order_hold_protect_radius: float = 170.0
+## Default arrival radius for an ATTACK area order.
+@export_range(20.0, 300.0, 5.0, "suffix:px") var order_attack_radius: float = 70.0
+## Within this distance, clear line of sight to an empty ATTACK point counts as checked.
+@export_range(40.0, 400.0, 10.0, "suffix:px") var order_clear_sight_radius: float = 180.0
+## Lateral distance from the VIP at which escort flank slots sit.
+@export_range(30.0, 160.0, 4.0, "suffix:px") var order_escort_flank_distance: float = 62.0
+## Radius around an escort's own flank slot considered "in formation".
+@export_range(20.0, 150.0, 5.0, "suffix:px") var order_escort_slot_radius: float = 42.0
+## Escort stops stepping closer once inside this distance of its flank slot.
+@export_range(10.0, 100.0, 5.0, "suffix:px") var order_escort_stop_radius: float = 22.0
+## Seconds ahead of VIP's velocity used to project escort slots while moving.
+@export_range(0.0, 1.5, 0.05, "suffix:s") var order_escort_lead_time: float = 0.45
+## Maximum forward lead projection distance for escort slots.
+@export_range(0.0, 150.0, 5.0, "suffix:px") var order_escort_max_lead: float = 65.0
+## Distance from the VIP where escort return priority reaches full strength.
+@export_range(80.0, 500.0, 10.0, "suffix:px") var order_escort_leash_radius: float = 160.0
+## Enemies within this distance of the VIP count as threatening the VIP.
+@export_range(60.0, 400.0, 10.0, "suffix:px") var order_escort_protect_radius: float = 150.0
+## Target-selection score bonus for enemies threatening the guarded VIP or post.
+@export_range(0.0, 500.0, 10.0) var order_protect_target_bonus: float = 220.0
+## Extra margin outside an order's radius where stalling behind allies settles
+## the fighter on the perimeter instead of endlessly pushing teammates.
+@export_range(16.0, 200.0, 4.0, "suffix:px") var order_crowd_margin: float = 64.0
+## Seconds of physical stall before an order movement yields or fails.
+@export_range(0.2, 5.0, 0.1, "suffix:s") var order_stall_timeout: float = 0.8
+## Base priority of holding a position when on station (above Patrol, below Kill).
+@export_range(0.0, 3.0, 0.05) var order_hold_priority: float = 0.4
+## Full priority of returning to a HOLD point at or beyond order_hold_leash_radius.
+@export_range(0.0, 3.0, 0.05) var order_hold_return_priority: float = 1.15
+## Priority of advancing toward an ATTACK objective (above Patrol, below Kill).
+@export_range(0.0, 3.0, 0.05) var order_attack_priority: float = 0.45
+## Base priority of escorting when in formation (above Patrol, below Kill).
+@export_range(0.0, 3.0, 0.05) var order_escort_priority: float = 0.4
+## Full priority of catching up to the VIP at or beyond order_escort_leash_radius.
+@export_range(0.0, 3.0, 0.05) var order_escort_catchup_priority: float = 1.15
+
+
 @export_group("Goals")
 ## How strong fear counts against risk in the Survive goal: fear × risk × this.
 @export_range(0.0, 10.0, 0.1) var survive_weight: float = 2.0
@@ -180,3 +226,8 @@ extends Resource
 @export_range(0.0, 1.0, 0.05) var patrol_priority: float = 0.3
 ## Priority of "do nothing". Lowest, so any actionable goal wins.
 @export_range(0.0, 1.0, 0.05) var idle_priority: float = 0.1
+## Distance within which an enemy threatens an ordered fighter directly,
+## boosting KillGoal priority so self-defense competes with order leash pull.
+@export_range(30.0, 250.0, 5.0, "suffix:px") var kill_self_defense_radius: float = 120.0
+## Maximum priority bonus added to KillGoal at point-blank range under an order.
+@export_range(0.0, 2.0, 0.05) var kill_self_defense_bonus: float = 0.95

@@ -9,7 +9,8 @@ extends RefCounted
 ## - TargetSensor: HAS_TARGET, TARGET_DEAD;
 ## - CombatSensor: TARGET_IN_REACH, TARGET_ATTACKABLE, GUARDING;
 ## - DangerSensor: IN_DANGER;
-## - PatrolSensor: PATROLLED.
+## - PatrolSensor: PATROLLED;
+## - OrderSensor: AT_ORDER_POSITION, ON_STATION.
 
 ## A living enemy is chosen as the target (seen or remembered).
 const HAS_TARGET := &"has_target"
@@ -28,6 +29,12 @@ const IN_DANGER := &"in_danger"
 ## The band's next patrol node has been checked. PatrolSensor always writes
 ## false; only PatrolAction's effect makes it true, inside the planner.
 const PATROLLED := &"patrolled"
+## This character is within the active order's radius of its anchor point.
+const AT_ORDER_POSITION := &"at_order_position"
+## A persistent station order (Hold, Escort) is being actively maintained.
+## OrderSensor writes false while such an order is active; HoldStationAction
+## satisfies it inside the planner.
+const ON_STATION := &"on_station"
 
 ## All facts, e.g. for the debug overlay.
 const ALL: Array[StringName] = [
@@ -38,4 +45,6 @@ const ALL: Array[StringName] = [
 	GUARDING,
 	IN_DANGER,
 	PATROLLED,
+	AT_ORDER_POSITION,
+	ON_STATION,
 ]
