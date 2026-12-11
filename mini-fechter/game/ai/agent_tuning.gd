@@ -42,6 +42,12 @@ extends Resource
 @export_range(0.0, 5.0, 0.1) var ally_relief: float = 0.5
 ## Risk added when one more hit would kill (scaled down at 2-3 hits, 0 at 4+).
 @export_range(0.0, 1.0, 0.01) var wound_risk: float = 0.50
+## Fraction of own wound_risk cancelled when visible enemies are equally
+## fragile (1 hit from death), so mutual-wound duels commit instead of dancing.
+@export_range(0.0, 1.0, 0.05) var mutual_wound_relief: float = 0.75
+## Direct risk reduction when all visible enemies together are near death
+## (scaled by enemy fragility 0..1).
+@export_range(0.0, 0.5, 0.05) var enemy_weakness_relief: float = 0.15
 ## Risk added at zero stamina (less with more stamina): no stamina, no guard.
 @export_range(0.0, 1.0, 0.01) var exhaustion_risk: float = 0.25
 ## Risk at which IN_DANGER switches from false to true.
@@ -239,3 +245,9 @@ extends Resource
 @export_range(30.0, 250.0, 5.0, "suffix:px") var kill_self_defense_radius: float = 120.0
 ## Maximum priority bonus added to KillGoal at point-blank range under an order.
 @export_range(0.0, 2.0, 0.05) var kill_self_defense_bonus: float = 1.35
+## Priority bonus added to KillGoal when the visible target is near death
+## (scaled by target fragility 0..1), driving wounded duels to a decisive end.
+@export_range(0.0, 2.0, 0.05) var kill_finisher_bonus: float = 0.7
+## Maximum fraction by which a wounded fighter's KillGoal drops when a healthier
+## target is beyond threat_range, preventing ping-pong re-engagement.
+@export_range(0.0, 1.0, 0.05) var kill_wounded_distance_penalty: float = 0.75

@@ -8,6 +8,10 @@ extends AgentSensor
 ## fighters assess the fight before closing in and retreat out of sight instead
 ## of bouncing across the threat_range boundary.
 ##
+## Relative fragility: when all visible enemies together are also near death
+## (e.g. a 1v1 mutual-wound duel), own wound_risk is relieved so both fighters
+## commit to a decisive exchange instead of oscillating across threat_range.
+##
 ## Hysteresis (danger_enter_threshold / danger_exit_threshold) combined with
 ## decaying blackboard.hit_shock produces natural brief guard/retreat rhythms
 ## without flickering on every think.
@@ -53,10 +57,11 @@ func sense(agent: GoapAgent, world: WorldState) -> void:
 
 ## Risk 0..1. front/flank: close threats inside/outside my guard arc; distant:
 ## seen enemies beyond threat_range; allies: allies close by; hits_left: hits I
-## can still take (0 = unknown); stamina_ratio 0..1; hit_shock: decaying spike.
+## can still take (0 = unknown); stamina_ratio 0..1; hit_shock: decaying spike;
+## enemy_hits_left: combined hits to drop visible enemies (0 = unknown/healthy).
 static func compute_risk(front: int, flank: int, distant: int, allies: int,
 		hits_left: int, stamina_ratio: float, hit_shock: float,
-		tuning: AgentTuning) -> float:
+		tuning: AgentTuning, enemy_hits_left: int = 0) -> float:
 	if front + flank + distant == 0:
 		return 0.0
 	var threats := maxf(
@@ -64,11 +69,15 @@ static func compute_risk(front: int, flank: int, distant: int, allies: int,
 			+ distant * tuning.distant_threat_multiplier
 			- allies * tuning.ally_relief, 0.0)
 	var fragility := compute_fragility(hits_left)
+	var enemy_fragility := compute_fragility(enemy_hits_left)
+	var effective_wound_risk := fragility * tuning.wound_risk \
+			* (1.0 - enemy_fragility * tuning.mutual_wound_relief)
 	var exhaustion := 1.0 - clampf(stamina_ratio, 0.0, 1.0)
 	var risk: float = threats * tuning.risk_per_threat \
-			+ fragility * tuning.wound_risk \
+			+ effective_wound_risk \
 			+ exhaustion * tuning.exhaustion_risk \
-			+ maxf(hit_shock, 0.0)
+			+ maxf(hit_shock, 0.0) \
+			- enemy_fragility * tuning.enemy_weakness_relief
 	return clampf(risk, 0.0, 1.0)
 
 
@@ -137,6 +146,9 @@ func _assess(me: Character, blackboard: AgentBlackboard, tuning: AgentTuning) ->
 	var flank := 0
 	var distant := 0
 	var strongest_hit := 0.0
+	var my_damage: float = me.combat.attack.damage \
+			if me.combat != null and me.combat.attack != null else 0.0
+	var enemy_hits_total := 0
 	var guard_arc: float = me.stats.guard_arc if me.stats != null else 0.0
 	for other in me.perception.get_visible_characters():
 		var offset := other.global_position - me.global_position
@@ -147,6 +159,8 @@ func _assess(me: Character, blackboard: AgentBlackboard, tuning: AgentTuning) ->
 			continue
 		if other.combat != null and other.combat.attack != null:
 			strongest_hit = maxf(strongest_hit, other.combat.attack.damage)
+		if my_damage > 0.0 and other.health != null:
+			enemy_hits_total += count_hits_left(other.health.pool.get_current(), my_damage)
 		if distance > tuning.threat_range:
 			blackboard.distant_enemies.append(other)
 			distant += 1
@@ -161,7 +175,7 @@ func _assess(me: Character, blackboard: AgentBlackboard, tuning: AgentTuning) ->
 	var stamina_ratio: float = me.stamina.pool.get_fill_ratio() if me.stamina != null else 1.0
 	return compute_risk(front, flank, distant, blackboard.allies.size(),
 			count_hits_left(health_left, strongest_hit), stamina_ratio,
-			blackboard.hit_shock, tuning)
+			blackboard.hit_shock, tuning, enemy_hits_total)
 
 
 # === Signal handlers ===

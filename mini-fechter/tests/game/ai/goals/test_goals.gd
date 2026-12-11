@@ -96,6 +96,20 @@ func test_patrol_invalid_when_match_ended() -> void:
 	GameState.reset()
 
 
+func test_kill_goal_commits_to_wounded_finisher_and_hesitates_on_distant_healthy_foe() -> void:
+	var tuning := AgentTuning.new()
+	var base := KillGoal.priority_for(0.9, 250.0, false, null, 1.0, tuning, null, 0.0, 0.0)
+	var wounded_vs_healthy_far := KillGoal.priority_for(
+			0.9, tuning.threat_range + 120.0, false, null, 1.0, tuning, null, 1.0, 0.0)
+	var mutual_wounded_duel := KillGoal.priority_for(
+			0.9, tuning.threat_range + 120.0, false, null, 1.0, tuning, null, 1.0, 1.0)
+
+	assert_lt(wounded_vs_healthy_far, base,
+			"wounded fighter hesitates to charge a distant healthy foe")
+	assert_gt(mutual_wounded_duel, base,
+			"mutual-wound duel boosts KillGoal for a decisive exchange")
+
+
 # === Helpers ===
 
 func _agent(me: Character) -> GoapAgent:
