@@ -144,6 +144,9 @@ extends Resource
 @export_range(0.0, 1.0, 0.001) var retreat_cost_per_px: float = 0.01
 ## Fail if the retreat point is not reached in this long.
 @export_range(0.5, 20.0, 0.5, "suffix:s") var retreat_timeout: float = 3.0
+## Fail early if physically wedged while retreating (e.g. pinned against a
+## wall or allies) so the agent can raise guard or try another direction.
+@export_range(0.1, 5.0, 0.1, "suffix:s") var retreat_stall_timeout: float = 0.6
 
 
 @export_group("Patrol")

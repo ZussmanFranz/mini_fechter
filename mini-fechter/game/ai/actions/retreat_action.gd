@@ -86,6 +86,8 @@ func tick(agent: Object, delta: float) -> Status:
 		return Status.FAILED
 	if body.navigation.is_finished():
 		return Status.SUCCEEDED
+	if body.navigation.is_stalled(me.tuning.retreat_stall_timeout):
+		return Status.FAILED
 
 	_repath_left -= delta
 	if _repath_left <= 0.0:

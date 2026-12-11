@@ -27,18 +27,14 @@ enum Mode {
 	MEMORY,
 }
 
-## Displacement needed to prove the fighter is not physically stuck.
-const STALL_MOVE_STEP := 16.0
 ## Progress toward the spot needed to prove the fighter is not circling it.
 const STALL_APPROACH_STEP := 8.0
-## Destination shift that counts as a new spot and resets stall tracking.
+## Destination shift that counts as a new spot and resets near-spot tracking.
 const DESTINATION_SHIFT_RESET := 24.0
 
 var _repath_left: float = 0.0
 var _mode: Mode = Mode.DIRECT
 var _destination: Vector2 = Vector2.INF
-var _stall_anchor: Vector2 = Vector2.INF
-var _move_stall_time: float = 0.0
 var _near_best_distance: float = INF
 var _near_stall_time: float = 0.0
 
@@ -67,9 +63,9 @@ func get_cost(agent: Object) -> float:
 
 
 func enter(agent: Object) -> void:
+	_mode = Mode.DIRECT
 	_destination = Vector2.INF
-	var body := (agent as GoapAgent).character
-	_reset_stall(body.global_position if body != null else Vector2.INF)
+	_reset_near_stall()
 	_repath(agent as GoapAgent)
 
 
@@ -99,7 +95,7 @@ func tick(agent: Object, delta: float) -> Status:
 
 
 func exit(agent: Object) -> void:
-	_reset_stall()
+	_reset_near_stall()
 	var body := (agent as GoapAgent).character
 	if body == null:
 		return
@@ -171,33 +167,30 @@ func _repath(me: GoapAgent) -> void:
 	var to_me := body.global_position - target_position
 	var guard_arc: float = target.stats.guard_arc if target.stats != null else 0.0
 	var reach := _get_reach(body)
+	var prev_mode := _mode
 	_mode = choose_mode(to_me, target.facing, guard_arc, reach, sees_target, me.tuning)
 	var point := target_position
 	if _mode == Mode.FLANK:
 		point = flank_point(target_position, target.facing, to_me, guard_arc, reach, me.tuning)
 	var next_destination := body.navigation.get_closest_point(point)
-	if _mode != Mode.MEMORY or not _destination.is_finite() \
+	if _mode != Mode.MEMORY or prev_mode != Mode.MEMORY or not _destination.is_finite() \
 			or _destination.distance_to(next_destination) > DESTINATION_SHIFT_RESET:
-		_reset_stall(body.global_position)
+		_reset_near_stall()
+		if _mode == Mode.MEMORY and prev_mode != Mode.MEMORY:
+			body.navigation.reset_stall()
 	_destination = next_destination
 	body.navigation.move_to(_destination)
 
 
-## Detects when a fighter cannot reach a remembered spot: either stuck in place
-## (jammed behind allies) or circling right next to the visible empty spot.
+## Detects when a fighter cannot reach a remembered spot: either physically
+## stalled in NavigationComponent, or circling right next to the visible empty spot.
 func _is_memory_stalled(body: Character, delta: float, tuning: AgentTuning) -> bool:
 	if not _destination.is_finite():
 		return false
-	var my_pos := body.global_position
-	if not _stall_anchor.is_finite() or my_pos.distance_to(_stall_anchor) >= STALL_MOVE_STEP:
-		_stall_anchor = my_pos
-		_move_stall_time = 0.0
-	else:
-		_move_stall_time += delta
-		if _move_stall_time >= tuning.memory_stall_timeout:
-			return true
+	if body.navigation.is_stalled(tuning.memory_stall_timeout):
+		return true
 
-	var distance := my_pos.distance_to(_destination)
+	var distance := body.global_position.distance_to(_destination)
 	if distance <= tuning.memory_check_radius \
 			and body.perception != null and body.perception.can_see_point(_destination):
 		if distance < _near_best_distance - STALL_APPROACH_STEP:
@@ -213,9 +206,7 @@ func _is_memory_stalled(body: Character, delta: float, tuning: AgentTuning) -> b
 	return false
 
 
-func _reset_stall(anchor: Vector2 = Vector2.INF) -> void:
-	_stall_anchor = anchor
-	_move_stall_time = 0.0
+func _reset_near_stall() -> void:
 	_near_best_distance = INF
 	_near_stall_time = 0.0
 
