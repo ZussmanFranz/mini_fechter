@@ -1,57 +1,57 @@
-\chapter{Analiza i specyfikacja wymagań}
+\chapter{Analiza i specyfikacja wymagań (Yauheni Pyryeu)}
 \label{chap:requirements}
 
-Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania problemu badawczego i docelowego użytkownika. W poniższym rozdziale określono wymagania funkcjonalne i niefunkcjonalne systemu oprogramowania, przygotowano macierz kryteriów akceptacji oraz przedstawiono harmonogram procesu wytwórczego.
+Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania problemu badawczego i docelowego użytkownika. W poniższym rozdziale określono wymagania funkcjonalne i niefunkcjonalne systemu oprogramowania, przygotowano macierz kryteriów akceptacji oraz przedstawiono organizację zespołu i harmonogram procesu wytwórczego.
 
 \section{Cel systemu i docelowy użytkownik}
-Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania. Dostarczony moduł kodowy pozwala na ewentualne przeniesienie klas planera do nowo powstających komercyjnych produkcji w ekosystemie Godot.
+Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP oraz jej praktyczne zachowanie w złożonych scenariuszach. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania i dynamicznego przełączania celów. Dostarczony, odizolowany moduł planera pozwala na bezpośrednie przeniesienie klas rdzenia GOAP do nowo powstających produkcji w ekosystemie Godot.
 
 \section{Specyfikacja wymagań oprogramowania}
-Na podstawie założeń analitycznych zdefiniowano pakiet wymagań, w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
+Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnych (WF) oraz niefunkcjonalnych (WN), w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
 
 \begin{table}[h]
     \centering
     \caption{Specyfikacja wymagań funkcjonalnych (WF) i niefunkcjonalnych (WN)}
     \label{tab:wymagania}
-    \begin{tabular}{|c|p{13cm}|}
+    \begin{tabularx}{\textwidth}{|c|X|}
         \hline
         \textbf{ID} & \textbf{Opis wymagania} \\ \hline
         \multicolumn{2}{|c|}{\textit{Wymagania funkcjonalne}} \\ \hline
-        WF1 & Mechanika klasy \texttt{GOAPPlanner} musi pobierać informacje o środowisku agenta i automatycznie wyszukiwać łańcuch zadowalających akcji w grafie poszukiwań. \\ \hline
-        WF2 & Oprogramowanie musi umożliwiać konfigurację kosztu operacyjnego, warunków początkowych i efektów końcowych osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
-        WF3 & Aplikacja musi implementować okno interfejsu (tryb deweloperski UI) umożliwiające natychmiastową nadpisanie wartości parametrów życiowych agenta w locie. \\ \hline
-        WF4 & Aplikacja musi zwracać w panelu dewelopera komunikat tekstowy prezentujący poszczególne zadania będące w aktualnym planie wykonywanym przez agenta. \\ \hline
+        WF1 & Mechanika klasy \texttt{GoapPlanner} musi pobierać informacje o środowisku agenta i automatycznie wyszukiwać najtańszy łańcuch akcji w grafie poszukiwań prowadzący do stanu pożądanego przez cel o najwyższym priorytecie. \\ \hline
+        WF2 & Oprogramowanie musi umożliwiać niezależną konfigurację kosztu operacyjnego, warunków początkowych, efektów końcowych oraz walidacji kontekstowej osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
+        WF3 & Aplikacja musi implementować modularny, warstwowy tryb deweloperski (ang. \textit{debug overlay}) uruchamiany w trakcie działania programu, z możliwością niezależnego włączania i wyłączania warstw diagnostycznych z poziomu interfejsu użytkownika UI (ang. \textit{user interface}). \\ \hline
+        WF4 & Warstwy diagnostyczne trybu deweloperskiego muszą wizualizować w czasie rzeczywistym kluczowe dane decyzyjne agentów: aktywny cel i sekwencję akcji w planie, bieżące fakty stanu świata, poziom oceny ryzyka, wykryte zagrożenia, percepcję oraz aktywne rozkazy, wraz z panelem inspekcji wybranej postaci. \\ \hline
         WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą implementację modułu GOAP w środowisku Godot. \\ \hline
         \multicolumn{2}{|c|}{\textit{Wymagania niefunkcjonalne}} \\ \hline
-        WN1 & System zostanie zaimplementowany z wykorzystaniem języka GDScript działającym w środowisku silnika Godot Engine (wersja z gałęzi 4.x). \\ \hline
+        WN1 & System zostanie zaimplementowany z wykorzystaniem języka GDScript działającego w środowisku silnika Godot Engine (wersja z gałęzi 4.x). \\ \hline
         WN2 & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 
 \section{Kryteria akceptacji systemu}
-Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z rygorystycznymi kryteriami akceptacji opisanymi w tab. \ref{tab:kryteria_akceptacji}. 
+Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z mierzalnymi kryteriami akceptacji opisanymi w tabeli \ref{tab:kryteria_akceptacji}.
 
 \begin{table}[h]
     \centering
     \caption{Kryteria akceptacji (KA) z odniesieniami do wymagań systemowych}
     \label{tab:kryteria_akceptacji}
-    \begin{tabular}{|c|p{10cm}|c|}
+    \begin{tabularx}{\textwidth}{|c|X|c|}
         \hline
         \textbf{ID} & \textbf{Kryterium akceptacji} & \textbf{Powiązane} \\ \hline
-        KA1 & Agent poprawnie generuje plan dla celu możliwego do osiągnięcia w zadanej przestrzeni symulacyjnej. & WF1, WF2 \\ \hline
-        KA2 & Brak możliwej do wyznaczenia ścieżki planowania skutkuje przerwaniem procedury bez wyrzucenia krytycznego błędu zatrzymującego aplikację. & WF1, WF3 \\ \hline
-        KA3 & Ręczna zmiana modyfikatora statystyk w oknie trybu deweloperskiego natychmiast przerywa bieg agenta i wymusza procedurę re-planowania. & WF3, WF4 \\ \hline
-        KA4 & Symulacja dla 5 agentów zachowuje płynność logiki silnika na poziomie 60 FPS. & WN2 \\ \hline
-        KA5 & Repozytorium GitHub posiada wbudowaną dokumentację w języku Markdown, w pełni obejmującą cały zaimplementowany system. & WF5 \\ \hline
-    \end{tabular}
+        KA1 & Agent poprawnie generuje najtańszy osiągalny plan dla celu możliwego do zrealizowania w zadanej przestrzeni symulacyjnej. & WF1, WF2 \\ \hline
+        KA2 & Brak możliwej do wyznaczenia ścieżki planowania lub przekroczenie limitu węzłów skutkuje kontrolowanym przerwaniem procedury bez wyrzucenia błędu krytycznego zatrzymującego aplikację. & WF1 \\ \hline
+        KA3 & Przełączenie trybu deweloperskiego aktywuje graficzny interfejs użytkownika GUI (ang. \textit{graphical user interface}) z listą warstw diagnostycznych, a najechanie kursorem na agenta wyświetla aktualny plan, fakty, poziom ryzyka oraz historię przeplanowań bez zakłócania rozgrywki. & WF3, WF4 \\ \hline
+        KA4 & Symulacja dla co najmniej 5 agentów zachowuje płynność logiki silnika na poziomie 60 FPS. & WN2 \\ \hline
+        KA5 & Repozytorium GitHub posiada dokumentację w języku Markdown obejmującą zaimplementowany moduł GOAP (planowane uzupełnienie po zakończeniu redakcji pracy). & WF5 \\ \hline
+    \end{tabularx}
 \end{table}
 
 \section{Zespół projektowy i harmonogram}
-Proces powstawania pracy realizowano przez dwuosobowy zespół wykorzystujący metodykę zwinną (framework Scrum). Ze względu na niewielki skład, zadania szacowane były jednostką Story Points (SP) z użyciem techniki \textit{Planning Poker}. Sprinty trwały około trzech tygodni. Prędkość przepływu dostosowano tak, aby około 20 procent czasu pracy zespołu przeznaczyć na spotkania synchronizacyjne i prowadzenie testów jakościowych.
+Proces powstawania pracy realizowano przez dwuosobowy zespół wykorzystujący metodykę zwinną Scrum wzbogaconą o elementy tablicy Kanban (podejście Scrumban z limitami WIP). Ze względu na niewielki skład, zadania szacowane były jednostką Story Points (SP) z użyciem techniki \textit{Planning Poker}. Sprinty trwały około trzech tygodni, a około 20 procent czasu pracy zespołu przeznaczano na spotkania synchronizacyjne, przeglądy kodu oraz prowadzenie testów jakościowych.
 
-Repozytorium kodu zarządzane było przez członków w trybie prywatnym na czas iteracji wytwórczych, ze statusem przygotowania do wdrożenia w formie publicznej z końcem trwania prac akademickich. Harmonogram iteracji przedstawiał się następująco:
+Repozytorium kodu zarządzane było przez członków w trybie prywatnym na czas iteracji wytwórczych, ze statusem przygotowania do upublicznienia po zakończeniu prac akademickich. Harmonogram iteracji przedstawiał się następująco:
 \begin{itemize}
     \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych oraz stworzenie prezentacji przedstawiającej te 3 algorytmy.
-    \item \textbf{Czerwiec -- Wrzesień 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
-    \item \textbf{Październik 2026 -- Styczeń 2027}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikowanie repozytoria i przygotowanie recenzowanej pracy pisemnej do obrony.
+    \item \textbf{Sierpień -- Listopad 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
+    \item \textbf{Grudzień 2026}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikowanie repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
 \end{itemize}

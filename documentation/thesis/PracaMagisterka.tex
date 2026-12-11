@@ -2,18 +2,22 @@
 % Wczytanie szablonu
 \documentclass[nostrict]{Szablon}
 
-% Definicja dokumentu
-\usepackage[unicode=true]{hyperref}
+% Definicja dokumentu (xurl i algorithm przed hyperref dla poprawnego łamania URL i spisu algorytmów)
+\usepackage{xurl}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{tabularx}
+\usepackage{listings}
 \usepackage{pdfpages} % Do dodania strony tytułowej z MojaPG
+\usepackage[unicode=true]{hyperref}
+
+% Wyśrodkowana kolumna rozciągliwa dla tabel tabularx
+\newcolumntype{C}{>{\centering\arraybackslash}X}
 
 % Naprawa formatowania daty dostępu w bibliografii (biblatex)
 \DeclareFieldFormat{urldate}{\mkbibparens{dostęp: #1}}
 
-% Naprawa podpisów rysunków i tabel (usunięcie dwukropka na rzecz kropki, dodanie skrótów)
-\usepackage{caption}
+% Naprawa podpisów rysunków i tabel (pakiet caption jest już wczytany w Szablon.cls)
 \captionsetup[figure]{name=Rys., labelsep=period}
 \captionsetup[table]{name=Tab., labelsep=period}
 
@@ -22,6 +26,21 @@
 \renewcommand{\ALG@name}{Algorytm}
 \renewcommand{\listalgorithmname}{Wykaz algorytmów}
 \makeatother
+
+% Konfiguracja listingów kodu źródłowego (dla załączników)
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    columns=flexible,
+    frame=single,
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=6pt,
+    tabsize=4,
+    showstringspaces=false,
+    keepspaces=true
+}
 
 \newcommand\PDFtitle{Implementacja algorytmu Goal Oriented Action Planning}
 \newcommand\PDFauthors{Yauheni Pyryeu, Matsvei Kasparovich}
@@ -38,14 +57,7 @@
 % Część właściwa pracy
 \begin{document}
 
-\includepdf[pages=1,pagecommand={}]{StronaTytulowa.pdf}
-% \begin{titlepage}
-%     \centering
-%     \vspace*{5cm}
-%     {\huge\bfseries[MIEJSCE NA STRONĘ TYTUŁOWĄ Z MojaPG]\par}
-%     \vspace{2cm}
-%     {\Large\itshape Aby wstawić właściwą stronę tytułową, odkomentuj linię z \texttt{includepdf} w pliku głównym.\par}
-% \end{titlepage}
+\includepdf[pages=1,pagecommand={\thispagestyle{empty}}]{StronaTytulowa.pdf}
 
 \include{chapters/0a_streszczenie}
 \include{chapters/0b_spis_tresci}
@@ -58,4 +70,6 @@
 \include{chapters/6_implementacja_testowanie}
 \include{chapters/7_badania_podsumowanie}
 \include{chapters/8_wykazy}
+\appendix
+\include{chapters/9_zalaczniki}
 \end{document}

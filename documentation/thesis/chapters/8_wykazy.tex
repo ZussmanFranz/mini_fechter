@@ -4,14 +4,23 @@
 \addcontentsline{toc}{chapter}{\bibliographyname}
 \hfuzz=0pt
 
-% Wykaz rysunków
+% Wykaz rysunków, tabel i algorytmów zestawione bez wymuszania niemal pustych stron
+\clearpage
+\begingroup
+\let\clearpage\relax
+\let\cleardoublepage\relax
+
+\phantomsection
 \listoffigures
 \addcontentsline{toc}{chapter}{\listfigurename}
 
-% Wykaz tabel
+\vspace{1.2cm}
+\phantomsection
 \listoftables
 \addcontentsline{toc}{chapter}{\listtablename}
 
-% Wykaz algorytmów
+\vspace{1.2cm}
+\phantomsection
 \listofalgorithms
 \addcontentsline{toc}{chapter}{\listalgorithmname}
+\endgroup
