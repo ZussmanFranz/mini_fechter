@@ -81,6 +81,21 @@ func test_patrol_valid_only_with_gang_knowledge() -> void:
 	assert_eq(goal.get_priority(agent), agent.tuning.patrol_priority)
 
 
+func test_patrol_invalid_when_match_ended() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0)
+	var agent := Helpers.make_agent(me)
+	var graph := StreetGraph.new()
+	graph.positions = PackedVector2Array([Vector2.ZERO, Vector2(100, 0)])
+	graph.kinds = PackedInt32Array([StreetGraph.Kind.BEND, StreetGraph.Kind.BEND])
+	graph.edges = PackedInt32Array([0, 1])
+	graph.widths = PackedFloat32Array([64])
+	agent.blackboard.gang_knowledge = GangKnowledge.new(graph)
+
+	GameState.match_state = GameState.MatchState.ENDED
+	assert_false(PatrolGoal.new().is_valid(agent))
+	GameState.reset()
+
+
 # === Helpers ===
 
 func _agent(me: Character) -> GoapAgent:

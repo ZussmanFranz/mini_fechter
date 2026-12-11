@@ -64,15 +64,25 @@ func test_succeeds_when_target_node_is_visited_after_start() -> void:
 	action.exit(agent)
 
 
-func test_fails_when_stalled_without_moving() -> void:
+func test_fails_when_stalled_without_moving_and_switches_node() -> void:
+	Helpers.spawn_walkable_floor(self)
 	var me := Helpers.spawn(self, Vector2.ZERO, 0, Helpers.FighterScene)
+	me.get_controller().enabled = false
+	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
 	var agent := Helpers.make_agent(me)
 	agent.blackboard.gang_knowledge = _knowledge
 	agent.tuning.patrol_stall_timeout = 0.4
 	var action := PatrolAction.new()
 	action.enter(agent)
+	var stalled_node := action.get_target_node()
+	me.navigation.tick(0.2)
 	assert_eq(action.tick(agent, 0.2), Status.RUNNING)
+	me.navigation.tick(0.25)
 	assert_eq(action.tick(agent, 0.25), Status.FAILED)
+	action.exit(agent)
+
+	action.enter(agent)
+	assert_ne(action.get_target_node(), stalled_node, "tries a different node after stalling")
 	action.exit(agent)
 
 

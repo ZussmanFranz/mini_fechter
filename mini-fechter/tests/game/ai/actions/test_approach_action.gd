@@ -122,7 +122,9 @@ func test_valid_with_a_target_and_navigation() -> void:
 
 
 func test_memory_approach_gives_up_and_forgets_when_stalled() -> void:
+	Helpers.spawn_walkable_floor(self)
 	var me := Helpers.spawn(self, Vector2.ZERO, 0, Helpers.FighterScene)
+	me.get_controller().enabled = false
 	var enemy := Helpers.spawn(self, Vector2(500, 0), 1)
 	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
 	me.perception.report_character(enemy, Vector2(100, 0), 0.0, 10.0)
@@ -132,8 +134,9 @@ func test_memory_approach_gives_up_and_forgets_when_stalled() -> void:
 
 	var action := ApproachAction.new()
 	action.enter(agent)
-	# Fighter does not move (blocked by allies): stalls and forgets the stale trail.
+	me.navigation.tick(0.2)
 	assert_eq(action.tick(agent, 0.2), GoapAction.Status.RUNNING)
+	me.navigation.tick(0.25)
 	assert_eq(action.tick(agent, 0.25), GoapAction.Status.FAILED)
 	assert_false(me.perception.is_known(enemy))
 	action.exit(agent)

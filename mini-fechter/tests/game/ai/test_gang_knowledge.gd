@@ -3,6 +3,7 @@ extends GutTest
 ## patrol selection.
 
 const TOLERANCE := 0.001
+const Helpers := preload("res://tests/game/ai/sensors/sensor_test_helpers.gd")
 
 var _graph: StreetGraph
 var _knowledge: GangKnowledge
@@ -91,3 +92,27 @@ func test_has_patrol_target_false_when_only_node_is_at_position() -> void:
 	var knowledge := GangKnowledge.new(tiny)
 	assert_false(knowledge.has_patrol_target(Vector2.ZERO, _tuning))
 	assert_eq(knowledge.pick_patrol_node(Vector2.ZERO, _tuning), -1)
+
+
+func test_terminal_node_is_marked_visited_by_line_of_sight_only() -> void:
+	# Node 0 (0,0) -> Node 1 (150,0) crossing -> Node 2 (300,0) terminal, Node 3 (150,150) terminal.
+	var observer := Helpers.spawn(self, Vector2(150, 50), 0)
+	var wall := StaticBody2D.new()
+	wall.collision_layer = 1
+	wall.collision_mask = 0
+	wall.position = Vector2(150, 100)
+	var shape := CollisionShape2D.new()
+	var rect := RectangleShape2D.new()
+	rect.size = Vector2(120, 20)
+	shape.shape = rect
+	wall.add_child(shape)
+	add_child_autofree(wall)
+	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
+
+	_knowledge.mark_observed_visited(observer.global_position, 20.0, observer.perception)
+	assert_almost_eq(_knowledge.get_staleness(2, 60.0), 0.0, TOLERANCE,
+			"visible terminal node marked visited")
+	assert_almost_eq(_knowledge.get_staleness(3, 60.0), 60.0, TOLERANCE,
+			"terminal node behind wall stays stale")
+	assert_almost_eq(_knowledge.get_staleness(1, 60.0), 60.0, TOLERANCE,
+			"non-terminal crossing requires physical visit")

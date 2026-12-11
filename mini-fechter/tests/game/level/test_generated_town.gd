@@ -313,7 +313,7 @@ func test_interior_houses_keep_a_clear_lane_around_each_parcel() -> void:
 	var settings := TownGenSettings.new()
 	var populated_seeds := 0
 	var gap := settings.interior_min_gap - 0.01
-	for seed_value: int in range(1, 11):
+	for seed_value: int in range(1, SEED_COUNT + 1):
 		var layout := layout_for(seed_value)
 		var pavement := LevelGeometry.street_polygons(layout.graph, layout.wall_outline)
 		if layout.house_kinds.has(TownLayout.HouseKind.INTERIOR):
@@ -323,7 +323,7 @@ func test_interior_houses_keep_a_clear_lane_around_each_parcel() -> void:
 				continue
 			var house := layout.buildings[id]
 			var context := "seed %d detached house %d" % [seed_value, id]
-			assert_gte(_outline_distance(house, layout.wall_outline), gap, context + " wall gap")
+			assert_gte(_outline_distance(house, layout.wall_inner_face), gap, context + " wall gap")
 			var street_gap := INF
 			for polygon: PackedVector2Array in pavement:
 				street_gap = minf(street_gap, _outline_distance(house, polygon))
@@ -334,8 +334,8 @@ func test_interior_houses_keep_a_clear_lane_around_each_parcel() -> void:
 				if obstruction != grown[0]:
 					obstruction_gap = minf(obstruction_gap, _outline_distance(house, obstruction))
 			assert_gte(obstruction_gap, gap, context + " obstruction gap")
-	# Nine of the first ten seeds placed a detached house; allow two fewer.
-	assert_gte(populated_seeds, 7)
+	# Detached houses still appear in at least half of default seeds with real wall clearance.
+	assert_gte(populated_seeds, 10)
 
 
 func test_no_ring_road_runs_along_the_wall() -> void:
@@ -558,6 +558,30 @@ func test_baked_town_keeps_every_open_space_connected() -> void:
 				"town must have no open space disconnected from the street")
 	level.queue_free()
 	await get_tree().create_timer(0.0).timeout
+
+
+func test_baked_navmesh_clears_curtain_wall() -> void:
+	for seed_value: int in [1, 4, 7]:
+		var town := TOWN.instantiate()
+		var settings := TownGenSettings.new()
+		settings.seed = seed_value
+		town.set("settings", settings)
+		town.set("spawn_captain", false)
+		var level := town as Level
+		add_child(level)
+		await wait_for_signal(level.level_ready, 5.0)
+		assert_true(level.is_level_ready, "seed %d must bake" % seed_value)
+		if level.is_level_ready:
+			var inner := LevelGeometry.wall_inner_face(level.wall_outline)
+			var to_local := level.global_transform.affine_inverse() * level.navigation_region.global_transform
+			var vertices := to_local * level.navigation_region.navigation_polygon.get_vertices()
+			for vertex: Vector2 in vertices:
+				assert_true(Geometry2D.is_point_in_polygon(vertex, inner),
+						"seed %d: navmesh vertex intrudes into curtain wall" % seed_value)
+				assert_gte(wall_distance(inner, vertex), LevelChecks.FIGHTER_RADIUS - 0.5,
+						"seed %d: navmesh vertex too close to curtain wall" % seed_value)
+		level.queue_free()
+		await get_tree().create_timer(0.0).timeout
 
 
 func assert_max_edge_length(graph: StreetGraph, limit: float, context: String) -> void:
