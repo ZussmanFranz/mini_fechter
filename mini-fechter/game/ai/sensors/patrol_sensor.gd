@@ -8,6 +8,7 @@ func sense(agent: GoapAgent, world: WorldState) -> void:
 	var me := agent.character
 	var knowledge := agent.blackboard.gang_knowledge
 	if me != null and knowledge != null:
-		knowledge.mark_nearby_visited(me.global_position, agent.tuning.patrol_visit_radius)
+		knowledge.mark_observed_visited(me.global_position, agent.tuning.patrol_visit_radius,
+				me.perception)
 	# Patrol is ongoing: only PatrolAction's effect satisfies it inside the planner.
 	world.set_fact(Facts.PATROLLED, false)

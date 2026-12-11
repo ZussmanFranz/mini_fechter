@@ -94,17 +94,41 @@ func mark_nearby_visited(world_position: Vector2, radius: float) -> void:
 			_last_visited[id] = _clock
 
 
+## Marks nodes within visit_radius as visited, plus any terminal nodes (gates,
+## dead ends) that `perception` currently sees with clear line of sight.
+func mark_observed_visited(world_position: Vector2, visit_radius: float,
+		perception: PerceptionComponent = null) -> void:
+	if street_graph == null or not world_position.is_finite():
+		return
+	var r2 := visit_radius * visit_radius
+	var sight_r2 := 0.0
+	if perception != null:
+		var sr := perception.get_sight_radius()
+		sight_r2 = sr * sr
+	for id: int in street_graph.get_node_count():
+		var pos := get_node_position(id)
+		var d2 := pos.distance_squared_to(world_position)
+		if visit_radius > 0.0 and d2 <= r2:
+			_last_visited[id] = _clock
+		elif perception != null and d2 <= sight_r2 and is_terminal_node(id) \
+				and perception.can_see_point(pos):
+			_last_visited[id] = _clock
+
+
 # === Patrol node selection ===
 
 ## Picks a node to patrol next: prefers stale, nearby nodes outside arrival
 ## radius, with a bonus for plazas/crossings and a small random jitter so
 ## fighters split naturally at forks without explicit reservations.
 ## Returns -1 if no node lies outside arrival radius.
-func pick_patrol_node(from: Vector2, tuning: AgentTuning) -> int:
+func pick_patrol_node(from: Vector2, tuning: AgentTuning,
+		perception: PerceptionComponent = null, exclude_node: int = -1) -> int:
 	if street_graph == null or street_graph.get_node_count() == 0:
 		return -1
 	var best_id := -1
 	var best_score := -INF
+	var fallback_id := -1
+	var fallback_score := -INF
 	var jitter := maxf(tuning.patrol_score_jitter, 0.0)
 
 	for id: int in street_graph.get_node_count():
@@ -116,11 +140,23 @@ func pick_patrol_node(from: Vector2, tuning: AgentTuning) -> int:
 		var score := score_node(staleness, distance, street_graph.get_kind(id), tuning)
 		if jitter > 0.0:
 			score += randf_range(0.0, jitter)
+		if score > fallback_score:
+			fallback_score = score
+			fallback_id = id
+		if id == exclude_node:
+			continue
+		if perception != null and is_terminal_node(id) and perception.can_see_point(pos):
+			continue
 		if score > best_score:
 			best_score = score
 			best_id = id
 
-	return best_id
+	return best_id if best_id >= 0 else fallback_id
+
+## True for gates and dead ends (one outgoing street): seeing the node clearly
+## is enough to verify it without walking right up to the wall.
+func is_terminal_node(node_id: int) -> bool:
+	return street_graph != null and street_graph.get_neighbors(node_id).size() == 1
 
 
 # === Pure rules (unit-tested) ===
