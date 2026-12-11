@@ -39,7 +39,8 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_player_captain) and _player_captain.is_alive():
 		var knowledge: GangKnowledge = _gang_knowledge.get(_player_captain.team_id)
 		if knowledge != null:
-			knowledge.mark_nearby_visited(_player_captain.global_position, CAPTAIN_VISIT_RADIUS)
+			knowledge.mark_observed_visited(_player_captain.global_position,
+					CAPTAIN_VISIT_RADIUS, _player_captain.perception)
 
 
 ## Shared patrol knowledge for the given team, or null if none.
@@ -51,6 +52,12 @@ func get_gang_knowledge(team_id: int) -> GangKnowledge:
 
 func _get_team_sizes() -> PackedInt32Array:
 	return PackedInt32Array([player_team_size, enemy_team_size])
+
+
+func _get_walkable_perimeter() -> PackedVector2Array:
+	if wall_outline.size() >= 3:
+		return LevelGeometry.wall_inner_face(wall_outline)
+	return super._get_walkable_perimeter()
 
 
 # === Private ===

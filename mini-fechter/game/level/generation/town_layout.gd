@@ -6,6 +6,8 @@ enum HouseKind { FRONT, WALL, INFILL, INTERIOR }
 
 var bounds: Rect2
 var wall_outline := PackedVector2Array()
+## Inner face of the curtain wall (buildable & walkable boundary).
+var wall_inner_face := PackedVector2Array()
 ## Distance from the outer wall outline used to place wall-backed houses.
 var wall_house_clearance := 0.0
 var graph := StreetGraph.new()

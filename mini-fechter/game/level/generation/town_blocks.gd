@@ -41,6 +41,8 @@ class FrontRow:
 
 ## Builds street-front, wall-backed and infill houses and their bake outlines.
 static func build(layout: TownLayout, settings: TownGenSettings, rng: RandomNumberGenerator) -> void:
+	if layout.wall_inner_face.size() < 3:
+		layout.wall_inner_face = LevelGeometry.wall_inner_face(layout.wall_outline)
 	var blocks := _cut_blocks(layout, settings)
 	var graph := layout.graph
 	var depth := lerpf(settings.house_depth_min, settings.house_depth_max,
@@ -247,7 +249,7 @@ static func _cut_blocks(layout: TownLayout, settings: TownGenSettings) -> Array[
 
 	# Begin at a gate and subtract a connected set of cutters. Each new cutter
 	# overlaps a previous cut, so subtraction cannot introduce a land contour hole.
-	var pieces: Array[PackedVector2Array] = [layout.wall_outline]
+	var pieces: Array[PackedVector2Array] = [layout.wall_inner_face]
 	var queue := PackedInt32Array()
 	for node: int in incident.size():
 		if incident[node].size() == 1:
@@ -521,8 +523,8 @@ static func _fit(layout: TownLayout, blocks: Array[Block], settings: TownGenSett
 		if box.grow(gap + 2.0 * OBSTRUCTION_MARGIN).intersects(_bounds(obstruction)) \
 				and not _separated(row, obstruction, gap + 2.0 * OBSTRUCTION_MARGIN):
 			return null
-	var wall := layout.wall_outline
-	var wall_gap := gap if kind != TownLayout.HouseKind.WALL else layout.wall_house_clearance
+	var wall := layout.wall_outline if kind == TownLayout.HouseKind.WALL else layout.wall_inner_face
+	var wall_gap := layout.wall_house_clearance if kind == TownLayout.HouseKind.WALL else gap
 	for id: int in wall.size():
 		if id == wall_edge:
 			continue
