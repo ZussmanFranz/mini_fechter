@@ -72,6 +72,9 @@ extends Resource
 @export_range(0.0, 3.0, 0.05) var aggression: float = 1.0
 ## How much this fighter wants to stay safe. Feeds the Survive goal's priority.
 @export_range(0.0, 3.0, 0.05) var fear: float = 1.0
+## How strongly this fighter obeys tactical orders over personal impulses
+## (0 = ignores orders, 1 = disciplined soldier, >1 = zealous obedience).
+@export_range(0.0, 2.0, 0.05) var loyalty: float = 1.0
 
 
 ## Willingness to press into a guard or shrug off shocks.

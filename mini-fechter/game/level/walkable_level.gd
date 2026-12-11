@@ -1,9 +1,12 @@
 extends Level
-## Level that spawns both bands at start_zones, wires FollowCamera and
-## GangKnowledge, and starts the match once navigation is ready.
+## Level that spawns both bands at start_zones, wires FollowCamera,
+## GangKnowledge and BandSetup, and starts the match once navigation is ready.
 
 const CAPTAIN := preload("res://game/characters/captain.tscn")
 const FIGHTER := preload("res://game/characters/fighter.tscn")
+## Base stats for AI enemy captains when enemy_band.captain_stats is not set.
+## Adjust path if captain_stats.tres lives in a subfolder.
+const CAPTAIN_STATS: Resource = preload("res://data/characters/captain_stats.tres")
 const CAPTAIN_VISIT_RADIUS := 80.0
 
 ## Camera to bind to the captain and clamp to level bounds. If left empty, a
@@ -14,6 +17,10 @@ const CAPTAIN_VISIT_RADIUS := 80.0
 ## Team sizes for authored levels (GeneratedTown reads them from TownGenSettings).
 @export_range(1, 20) var player_team_size: int = StartZone.DEFAULT_MAX_GANG_SIZE
 @export_range(1, 20) var enemy_team_size: int = StartZone.DEFAULT_MAX_GANG_SIZE
+## Optional custom band setup for team 0 (defaults to captain + free allies).
+@export var player_band: BandConfig
+## Optional custom band setup for team 1 (defaults to AI captain + escort squads).
+@export var enemy_band: BandConfig
 
 ## Backward-compatible alias used by existing level tests.
 var spawn_captain: bool:
@@ -24,6 +31,7 @@ var spawn_captain: bool:
 
 var _gang_knowledge: Dictionary[int, GangKnowledge] = {}
 var _player_captain: Character = null
+var _tactical_pause: TacticalPauseController = null
 
 
 func _ready() -> void:
@@ -72,39 +80,75 @@ func _spawn_match() -> void:
 		_gang_knowledge[0] = GangKnowledge.new(street_graph, global_transform)
 		_gang_knowledge[1] = GangKnowledge.new(street_graph, global_transform)
 	var sizes := _get_team_sizes()
-	_player_captain = _spawn_team(0, start_zones[0], sizes[0], true)
-	_spawn_team(1, start_zones[1], sizes[1], false)
+	_player_captain = _spawn_team(0, start_zones[0], sizes[0], true, _resolve_player_band())
+	_spawn_team(1, start_zones[1], sizes[1], false, _resolve_enemy_band())
 	_setup_camera(_player_captain)
+	_setup_tactical_pause(_player_captain)
 	GameState.start_match()
 
 
-## Spawns one band along zone.spawn_points (front to back) and returns its
-## leader (index 0: the captain for team 0, first fighter for team 1).
-func _spawn_team(team_id: int, zone: StartZone, count: int, with_captain: bool) -> Character:
-	var leader: Character = null
+func _resolve_player_band() -> BandConfig:
+	if player_band != null:
+		return player_band
+	var config := BandConfig.new()
+	config.promote_leader_to_captain = true
+	config.form_squads = false
+	return config
+
+
+func _resolve_enemy_band() -> BandConfig:
+	if enemy_band != null:
+		return enemy_band
+	var config := BandConfig.new()
+	config.promote_leader_to_captain = true
+	config.captain_stats = CAPTAIN_STATS as CharacterStats
+	config.form_squads = true
+	config.squad_size = 3
+	return config
+
+
+## Spawns one band along zone.spawn_points (front to back), applies BandSetup,
+## and returns its leader (index 0).
+func _spawn_team(team_id: int, zone: StartZone, count: int, with_player_captain: bool,
+		config: BandConfig) -> Character:
 	var facing := zone.facing.normalized()
 	if facing == Vector2.ZERO:
 		facing = Vector2.RIGHT
 	var spawns := order_front_to_back(zone.spawn_points, count, facing)
-	var knowledge: GangKnowledge = _gang_knowledge.get(team_id)
+	var members: Array[Character] = []
 	for i: int in spawns.size():
-		var is_captain := with_captain and i == 0
-		var scene := CAPTAIN if is_captain else FIGHTER
+		var is_player_cap := with_player_captain and i == 0
+		var is_enemy_cap := not with_player_captain and i == 0 and config != null \
+				and config.promote_leader_to_captain
+		var scene := CAPTAIN if is_player_cap else FIGHTER
 		var character := scene.instantiate() as Character
-		character.name = "Captain" if is_captain else (
-				"Ally%d" % i if team_id == 0 else "Enemy%d" % (i + 1))
+		if is_player_cap:
+			character.name = "Captain"
+		elif is_enemy_cap:
+			character.name = "EnemyCaptain"
+		else:
+			character.name = "Ally%d" % i if team_id == 0 else "Enemy%d" % (i + 1)
 		character.team_id = team_id
 		character.position = spawns[i]
 		character.facing = facing
+		members.append(character)
+
+	# Apply captain status and stat overrides before _ready() so health/sight initialize from them.
+	BandSetup.apply_stats(members, config)
+
+	var knowledge: GangKnowledge = _gang_knowledge.get(team_id)
+	for character in members:
 		add_child(character)
 		if character.navigation != null and character.navigation.agent != null:
 			character.navigation.agent.set_navigation_map(get_navigation_map())
 		var ai := character.get_controller() as AIController
 		if ai != null and knowledge != null:
 			ai.set_gang_knowledge(knowledge)
-		if i == 0:
-			leader = character
-	return leader
+
+	if config != null and config.form_squads:
+		BandSetup.assign_squads(members, config.squad_size)
+
+	return members[0] if not members.is_empty() else null
 
 
 func _setup_camera(target: Character) -> void:
@@ -116,6 +160,14 @@ func _setup_camera(target: Character) -> void:
 	camera.set_bounds(global_transform * bounds)
 	camera.snap_to_target()
 	camera.make_current()
+
+
+func _setup_tactical_pause(captain: Character) -> void:
+	if _tactical_pause == null:
+		_tactical_pause = TacticalPauseController.new()
+		_tactical_pause.name = "TacticalPauseController"
+		add_child(_tactical_pause)
+	_tactical_pause.setup(captain)
 
 
 # === Pure helpers ===

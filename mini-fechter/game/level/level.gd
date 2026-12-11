@@ -245,6 +245,12 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 	NavigationServer2D.region_set_use_async_iterations(region, false)
 	NavigationServer2D.map_set_merge_rasterizer_cell_scale(map, GENERATED_MERGE_CELL_SCALE \
 			if not obstruction_outlines.is_empty() else AUTHORED_MERGE_CELL_SCALE)
+	_sanitize_navigation_polygon(polygon, map)
+	if polygon.get_polygon_count() == 0:
+		_baking = false
+		_discard_navigation()
+		_reject_navigation("Navigation bake produced no valid polygons.")
+		return
 	navigation_region.set_navigation_map(map)
 	NavigationServer2D.map_set_active(map, true)
 	var probe := Vector2.ZERO
@@ -273,6 +279,122 @@ func _publish_navigation(polygon: NavigationPolygon) -> void:
 	_baking = false
 	_discard_navigation()
 	_reject_navigation("Navigation map did not synchronize.")
+
+
+## Strips degenerate sliver polygons and 3-way rasterized edge collisions from
+## a baked NavigationPolygon before publishing it to the map.
+func _sanitize_navigation_polygon(polygon: NavigationPolygon, map: RID) -> void:
+	var vertices := polygon.get_vertices()
+	var count := polygon.get_polygon_count()
+	if count == 0 or vertices.is_empty():
+		return
+	var cell := NavigationServer2D.map_get_cell_size(map) \
+			* NavigationServer2D.map_get_merge_rasterizer_cell_scale(map)
+	if cell <= 0.0:
+		return
+
+	var world_verts := PackedVector2Array()
+	world_verts.resize(vertices.size())
+	var keys: Array[Vector2i] = []
+	keys.resize(vertices.size())
+	for i: int in vertices.size():
+		var w := navigation_region.to_global(vertices[i])
+		world_verts[i] = w
+		keys[i] = Vector2i(floori(w.x / cell), floori(w.y / cell))
+
+	var cleaned_polys: Array[PackedInt32Array] = []
+	var areas := PackedFloat32Array()
+	var changed := false
+	for p_idx: int in count:
+		var raw := polygon.get_polygon(p_idx)
+		var poly := _clean_polygon_indices(raw, keys)
+		if poly.size() != raw.size():
+			changed = true
+		if poly.size() < 3:
+			changed = true
+			continue
+		var area := absf(_indexed_signed_area(poly, world_verts))
+		if area < 0.01:
+			changed = true
+			continue
+		cleaned_polys.append(poly)
+		areas.append(area)
+
+	var alive: Array[bool] = []
+	alive.resize(cleaned_polys.size())
+	alive.fill(true)
+	while true:
+		var edge_owners: Dictionary[Vector4i, Array] = {}
+		for p_idx: int in cleaned_polys.size():
+			if not alive[p_idx]:
+				continue
+			var poly := cleaned_polys[p_idx]
+			for e: int in poly.size():
+				var ek := _edge_key(keys[poly[e]], keys[poly[(e + 1) % poly.size()]])
+				if not edge_owners.has(ek):
+					edge_owners[ek] = []
+				edge_owners[ek].append(p_idx)
+		var worst_poly := -1
+		var worst_area := INF
+		for ek: Vector4i in edge_owners:
+			var owners: Array = edge_owners[ek]
+			if owners.size() <= 2:
+				continue
+			for idx: int in owners:
+				if areas[idx] < worst_area:
+					worst_area = areas[idx]
+					worst_poly = idx
+		if worst_poly < 0:
+			break
+		alive[worst_poly] = false
+		changed = true
+
+	if not changed:
+		return
+	polygon.clear_polygons()
+	for p_idx: int in cleaned_polys.size():
+		if alive[p_idx]:
+			polygon.add_polygon(cleaned_polys[p_idx])
+
+
+static func _clean_polygon_indices(raw: PackedInt32Array,
+		keys: Array[Vector2i]) -> PackedInt32Array:
+	var poly := raw.duplicate()
+	var dirty := true
+	while dirty and poly.size() >= 3:
+		dirty = false
+		var i := 0
+		while i < poly.size() and poly.size() >= 3:
+			var next := (i + 1) % poly.size()
+			if keys[poly[i]] == keys[poly[next]]:
+				poly.remove_at(next)
+				dirty = true
+				break
+			var next2 := (i + 2) % poly.size()
+			if keys[poly[i]] == keys[poly[next2]]:
+				poly.remove_at(maxi(next, next2))
+				poly.remove_at(mini(next, next2))
+				dirty = true
+				break
+			i += 1
+	return poly
+
+
+static func _indexed_signed_area(poly: PackedInt32Array,
+		world_verts: PackedVector2Array) -> float:
+	if poly.size() < 3:
+		return 0.0
+	var origin := world_verts[poly[0]]
+	var area := 0.0
+	for i: int in range(1, poly.size() - 1):
+		area += (world_verts[poly[i]] - origin).cross(world_verts[poly[i + 1]] - origin)
+	return area * 0.5
+
+
+static func _edge_key(a: Vector2i, b: Vector2i) -> Vector4i:
+	if a.x < b.x or (a.x == b.x and a.y <= b.y):
+		return Vector4i(a.x, a.y, b.x, b.y)
+	return Vector4i(b.x, b.y, a.x, a.y)
 
 
 func _discard_navigation() -> void:

@@ -127,8 +127,10 @@ func pick_patrol_node(from: Vector2, tuning: AgentTuning,
 		return -1
 	var best_id := -1
 	var best_score := -INF
-	var fallback_id := -1
-	var fallback_score := -INF
+	var visible_id := -1
+	var visible_score := -INF
+	var excluded_id := -1
+	var excluded_score := -INF
 	var jitter := maxf(tuning.patrol_score_jitter, 0.0)
 
 	for id: int in street_graph.get_node_count():
@@ -140,18 +142,24 @@ func pick_patrol_node(from: Vector2, tuning: AgentTuning,
 		var score := score_node(staleness, distance, street_graph.get_kind(id), tuning)
 		if jitter > 0.0:
 			score += randf_range(0.0, jitter)
-		if score > fallback_score:
-			fallback_score = score
-			fallback_id = id
 		if id == exclude_node:
+			if score > excluded_score:
+				excluded_score = score
+				excluded_id = id
 			continue
 		if perception != null and is_terminal_node(id) and perception.can_see_point(pos):
+			if score > visible_score:
+				visible_score = score
+				visible_id = id
 			continue
 		if score > best_score:
 			best_score = score
 			best_id = id
 
-	return best_id if best_id >= 0 else fallback_id
+	if best_id >= 0:
+		return best_id
+	return visible_id if visible_id >= 0 else excluded_id
+
 
 ## True for gates and dead ends (one outgoing street): seeing the node clearly
 ## is enough to verify it without walking right up to the wall.

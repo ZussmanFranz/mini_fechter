@@ -164,6 +164,20 @@ func test_sensor_tracks_hit_shock_and_decays_with_courage() -> void:
 	agent.stop()
 
 
+func test_mutual_wounds_relieve_risk_compared_to_healthy_opponent() -> void:
+	var tuning := AgentTuning.new()
+	var vs_healthy := DangerSensor.compute_risk(1, 0, 0, 0, 1, 1.0, 0.0, tuning, 4)
+	var vs_mutual_wound := DangerSensor.compute_risk(1, 0, 0, 0, 1, 1.0, 0.0, tuning, 1)
+	var vs_two_wounded := DangerSensor.compute_risk(2, 0, 0, 0, 1, 1.0, 0.0, tuning, 2)
+
+	assert_lt(vs_mutual_wound, vs_healthy,
+			"1v1 mutual-wound duel is far less panic-inducing than facing a healthy foe")
+	assert_lt(vs_mutual_wound, tuning.danger_enter_threshold,
+			"1v1 mutual-wound standoff does not trigger IN_DANGER on its own")
+	assert_gt(vs_two_wounded, vs_mutual_wound,
+			"outnumbered 1v2 stays more dangerous than 1v1 even when enemies are wounded")
+
+
 # === Private ===
 
 func _sense(agent: GoapAgent) -> WorldState:

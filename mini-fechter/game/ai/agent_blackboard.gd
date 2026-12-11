@@ -39,3 +39,21 @@ var hit_shock: float = 0.0
 ## Shared street-patrol memory of this character's band. Null on levels without
 ## a StreetGraph (e.g. unit-test arenas).
 var gang_knowledge: GangKnowledge = null
+
+
+# === Orders (injected by controller / commander) ===
+
+## Current tactical order for this fighter, or null when acting freely.
+var order: Order = null
+
+
+func set_order(new_order: Order) -> void:
+	order = new_order
+
+
+func clear_order() -> void:
+	order = null
+
+
+func has_order() -> bool:
+	return order != null and order.is_valid()
