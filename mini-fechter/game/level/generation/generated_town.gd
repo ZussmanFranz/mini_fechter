@@ -1,6 +1,8 @@
 extends "res://game/level/walkable_level.gd"
 
 @export var settings: TownGenSettings = TownGenSettings.new()
+## Picks a new random seed on every run instead of using settings.seed.
+@export var randomize_seed: bool = false
 
 var attempts := 0
 var generated_seed: int
@@ -10,11 +12,18 @@ var obstruction_holes_dropped := 0
 var off_street_area_before_fill := 0.0
 var off_street_area_after_fill := 0.0
 var off_street_footprint_loss := 0.0
+var _base_seed: int = 0
+
 
 func _ready() -> void:
-	if spawn_captain:
-		level_ready.connect(_spawn_captain, CONNECT_ONE_SHOT)
+	if spawn_teams:
+		level_ready.connect(_spawn_match, CONNECT_ONE_SHOT)
 	_generate.call_deferred()
+
+
+func _get_team_sizes() -> PackedInt32Array:
+	return settings.get_gang_sizes()
+
 
 func _generate() -> void:
 	var invalid_settings := settings.get_errors()
@@ -22,11 +31,13 @@ func _generate() -> void:
 		level_failed.emit("\n".join(invalid_settings))
 		push_warning("\n".join(invalid_settings))
 		return
+	_base_seed = randi() if randomize_seed else settings.seed
 	_attempt_next("")
+
 
 func _attempt_next(failure: String) -> void:
 	while attempts < TownGenerator.MAX_ATTEMPTS:
-		generated_seed = settings.seed + attempts
+		generated_seed = _base_seed + attempts
 		attempts += 1
 		var layout := TownGenerator.build(settings, generated_seed)
 		if not layout.errors.is_empty():
@@ -51,12 +62,15 @@ func _attempt_next(failure: String) -> void:
 		return
 	level_failed.emit(failure)
 
+
 func _fail_bake(reason: String) -> void:
 	push_warning("Town seed %d rejected: %s" % [generated_seed, reason])
 	_attempt_next.call_deferred(reason)
 
+
 func _reject_navigation(reason: String) -> void:
 	_fail_bake(reason)
+
 
 func _validate_navigation() -> PackedStringArray:
 	var errors := LevelChecks.check_town_navigation(self, building_approaches, house_kinds)

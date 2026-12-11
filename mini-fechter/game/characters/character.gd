@@ -40,6 +40,8 @@ signal hit_received(hit: HitData, outcome: HitOutcome)
 @export var navigation: NavigationComponent
 ## Optional: only characters that need to know who they see.
 @export var perception: PerceptionComponent
+## Optional: communication with allies.
+@export var comms: CommsComponent
 
 ## Normalized direction the character is looking at.
 ## Written only by the locomotion component, read by everyone else.
@@ -78,6 +80,10 @@ func _ready() -> void:
 		navigation.setup(self)
 	if perception != null:
 		perception.setup(self)
+		perception.character_spotted.connect(_on_perception_character_spotted)
+	if comms != null:
+		comms.setup(self)
+		comms.message_received.connect(_on_comms_message_received)
 
 	# A controller set from code before _ready() wins over the editor one.
 	if _controller == null and initial_controller != null:
@@ -97,6 +103,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if perception != null:
 		perception.tick(delta)
+	if comms != null:
+		comms.tick(delta)
 	if navigation != null:
 		navigation.tick(delta)
 	if _controller != null and _controller.enabled:
@@ -174,7 +182,22 @@ func receive_hit(hit: HitData) -> HitOutcome:
 	hit_received.emit(hit, outcome)
 	if health != null and outcome.health_damage > 0.0:
 		health.take_damage(hit, outcome.health_damage)
+	if is_alive() and (outcome.result == HitOutcome.Result.HIT
+			or outcome.result == HitOutcome.Result.GUARD_BROKEN):
+		call_for_help(hit.source)
 	return outcome
+
+## Entry point for a voice message from an ally.
+func receive_comms(message: CommsMessage) -> bool:
+	if not is_alive() or comms == null:
+		return false
+	return comms.receive_message(message)
+
+
+## Shouts for help to nearby allies, optionally naming the threat.
+func call_for_help(threat: Character = null) -> void:
+	if is_alive() and comms != null:
+		comms.broadcast_help_needed(threat)
 
 
 # === Controller ===
@@ -206,6 +229,20 @@ func set_controller(new_controller: CharacterController) -> void:
 
 func _on_health_died() -> void:
 	_die()
+	
+
+func _on_perception_character_spotted(other: Character) -> void:
+	if comms != null and GameState.are_enemies(team_id, other.team_id):
+		comms.broadcast_enemy_spotted(other)
+
+
+func _on_comms_message_received(message: CommsMessage) -> void:
+	if perception == null:
+		return
+	var subject := message.subject
+	if subject != null and is_instance_valid(subject) and subject.is_alive() \
+			and GameState.are_enemies(team_id, subject.team_id):
+		perception.report_character(subject, message.position, message.age)
 
 
 # === Private ===
@@ -218,6 +255,8 @@ func _die() -> void:
 		combat.cancel()
 	if navigation != null:
 		navigation.deactivate()
+	if perception != null:
+		perception.deactivate()
 	_wants_guard = false
 	if _controller != null:
 		# Disabling also releases the controller's movement and aim intent.
@@ -225,6 +264,8 @@ func _die() -> void:
 	if locomotion != null:
 		# No velocity reset: a character that dies running slides to a stop.
 		locomotion.stop()
+	if comms != null:
+		comms.clear()
 	# Deferred: death can happen in the middle of another character's physics
 	# query (its strike), and collision should not change under that query.
 	set_deferred(&"collision_layer", 0)

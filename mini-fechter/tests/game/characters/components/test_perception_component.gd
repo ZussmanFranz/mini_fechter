@@ -97,6 +97,71 @@ func test_unknown_character_has_no_position() -> void:
 	assert_eq(_observer.perception.get_time_since_seen(_other), INF)
 
 
+# === Reported / hearsay memory ===
+
+func test_report_adds_hearsay_memory_without_marking_visible() -> void:
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	watch_signals(_observer.perception)
+	var accepted := _observer.perception.report_character(_other, Vector2(500, 100), 1.0, 10.0)
+	assert_true(accepted)
+	assert_false(_observer.perception.can_see(_other))
+	assert_true(_observer.perception.is_known(_other))
+	assert_true(_observer.perception.is_hearsay(_other))
+	assert_eq(_observer.perception.get_last_known_position(_other), Vector2(500, 100))
+	assert_signal_emitted(_observer.perception, "character_reported")
+
+
+func test_hearsay_does_not_overwrite_direct_sight_or_fresher_report() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_false(_observer.perception.report_character(_other, Vector2(900, 0), 0.0, 10.0))
+
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_false(_observer.perception.report_character(_other, Vector2(900, 0), 2.0, 10.0))
+	assert_eq(_observer.perception.get_last_known_position(_other), NEAR)
+
+
+func test_stale_report_is_rejected() -> void:
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_false(_observer.perception.report_character(_other, FAR, 12.0, 10.0))
+	assert_false(_observer.perception.is_known(_other))
+
+
+func test_deactivate_clears_memory_and_stops_monitoring() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_true(_observer.perception.can_see(_other))
+	_observer.perception.deactivate()
+	await wait_physics_frames(2)
+	assert_false(_observer.perception.can_see(_other))
+	assert_false(_observer.perception.is_known(_other))
+	assert_false(_observer.perception.sight_area.monitoring)
+
+
+func test_forget_drops_remembered_character_but_keeps_visible_one() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	_observer.perception.forget(_other)
+	assert_true(_observer.perception.can_see(_other), "visible character is not forgotten")
+
+	_other.global_position = FAR
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_true(_observer.perception.is_known(_other))
+	watch_signals(_observer.perception)
+	_observer.perception.forget(_other)
+	assert_false(_observer.perception.is_known(_other))
+	assert_signal_emitted_with_parameters(_observer.perception, "character_forgotten", [_other])
+
+
+func test_can_see_point_checks_range_and_walls() -> void:
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_true(_observer.perception.can_see_point(NEAR))
+	assert_false(_observer.perception.can_see_point(FAR))
+	_spawn_wall(NEAR / 2)
+	await wait_physics_frames(PHYSICS_FRAMES)
+	assert_false(_observer.perception.can_see_point(NEAR))
+
+
 # === Helpers ===
 
 func _spawn(at: Vector2) -> Character:

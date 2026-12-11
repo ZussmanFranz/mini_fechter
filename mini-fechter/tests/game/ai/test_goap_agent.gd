@@ -53,6 +53,14 @@ class StubSensor:
 	extends AgentSensor
 	var facts: Dictionary = {}
 	var calls: int = 0
+	var start_calls: int = 0
+	var stop_calls: int = 0
+
+	func start(_agent: GoapAgent) -> void:
+		start_calls += 1
+
+	func stop(_agent: GoapAgent) -> void:
+		stop_calls += 1
 
 	func sense(_agent: GoapAgent, world: WorldState) -> void:
 		calls += 1
@@ -117,6 +125,13 @@ func test_does_nothing_before_start() -> void:
 	idle.sensors.append(_sensor)
 	idle.tick(1.0)
 	assert_eq(_sensor.calls, 0)
+
+
+func test_start_and_stop_notify_sensors() -> void:
+	assert_eq(_sensor.start_calls, 1)
+	assert_eq(_sensor.stop_calls, 0)
+	_agent.stop()
+	assert_eq(_sensor.stop_calls, 1)
 
 
 # === Executing the plan ===
@@ -268,38 +283,3 @@ func test_replan_log_keeps_recent_entries() -> void:
 	var entries := _agent.get_replan_log()
 	assert_eq(entries.size(), 2)
 	assert_string_contains(entries.back(), "action_failed")
-
-# === Hit shock ===
-
-func test_clean_hit_adds_shock_and_decays_with_courage() -> void:
-	var body: Character = autofree(Character.new())
-	body.stats = CharacterStats.new()
-	body.stats.aggression = 2.0
-	body.stats.fear = 1.0  # courage = 2.0
-	var shocked_agent := GoapAgent.new(body, _agent.tuning)
-	shocked_agent.start(10.0)
-
-	var hit_outcome := HitOutcome.new()
-	hit_outcome.result = HitOutcome.Result.HIT
-	body.hit_received.emit(HitData.new(30.0), hit_outcome)
-	assert_almost_eq(shocked_agent.blackboard.hit_shock,
-			shocked_agent.tuning.hit_shock_amount, 0.001)
-
-	# Decay = hit_shock_decay (0.20) * courage (2.0) * 0.5 s = 0.20
-	shocked_agent.tick(0.5)
-	assert_almost_eq(shocked_agent.blackboard.hit_shock,
-			shocked_agent.tuning.hit_shock_amount - 0.20, 0.001)
-	shocked_agent.stop()
-
-
-func test_blocked_hit_adds_no_shock() -> void:
-	var body: Character = autofree(Character.new())
-	body.stats = CharacterStats.new()
-	var shocked_agent := GoapAgent.new(body, _agent.tuning)
-	shocked_agent.start(10.0)
-
-	var blocked := HitOutcome.new()
-	blocked.result = HitOutcome.Result.BLOCKED
-	body.hit_received.emit(HitData.new(30.0), blocked)
-	assert_almost_eq(shocked_agent.blackboard.hit_shock, 0.0, 0.001)
-	shocked_agent.stop()

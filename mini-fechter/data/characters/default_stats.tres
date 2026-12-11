@@ -4,6 +4,4 @@
 
 [resource]
 script = ExtResource("1_5qbch")
-aggression = 2.0
-fear = 0.5
 metadata/_custom_type_script = "uid://byesvlsrx8xwe"

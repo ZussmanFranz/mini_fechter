@@ -1,7 +1,7 @@
 class_name DangerSensor
 extends AgentSensor
 ## How dangerous the situation is: writes blackboard.threats, distant_enemies,
-## allies, risk, in_danger and the fact IN_DANGER.
+## allies, risk, in_danger, hit_shock and the fact IN_DANGER.
 ##
 ## Close seen enemies (within threat_range) count at full weight (more outside
 ## the guard arc); distant seen enemies count at a reduced weight so wounded
@@ -15,8 +15,27 @@ extends AgentSensor
 ## Hits left at or above which the fighter counts as healthy (zero wound risk).
 const HEALTHY_HITS := 4
 
+var _agent: GoapAgent = null
+var _last_clock: float = -1.0
+
+
+func start(agent: GoapAgent) -> void:
+	_agent = agent
+	_last_clock = agent.get_clock()
+	if agent.character != null \
+			and not agent.character.hit_received.is_connected(_on_character_hit_received):
+		agent.character.hit_received.connect(_on_character_hit_received)
+
+
+func stop(agent: GoapAgent) -> void:
+	if agent.character != null \
+			and agent.character.hit_received.is_connected(_on_character_hit_received):
+		agent.character.hit_received.disconnect(_on_character_hit_received)
+	_agent = null
+
 
 func sense(agent: GoapAgent, world: WorldState) -> void:
+	_decay_shock_to(agent, agent.get_clock())
 	var me := agent.character
 	var blackboard := agent.blackboard
 	var tuning := agent.tuning
@@ -69,6 +88,26 @@ static func update_in_danger(was_in_danger: bool, risk: float,
 	return risk >= tuning.danger_enter_threshold
 
 
+## Updated hit_shock after a hit lands. Blocked hits add no shock.
+static func apply_hit_shock(current_shock: float, result: HitOutcome.Result,
+		tuning: AgentTuning) -> float:
+	match result:
+		HitOutcome.Result.HIT:
+			return minf(current_shock + tuning.hit_shock_amount, tuning.hit_shock_max)
+		HitOutcome.Result.GUARD_BROKEN:
+			return minf(current_shock + tuning.guard_break_shock, tuning.hit_shock_max)
+	return current_shock
+
+
+## Decayed hit_shock after `elapsed` seconds. Braver fighters recover faster.
+static func decay_hit_shock(current_shock: float, elapsed: float, courage: float,
+		tuning: AgentTuning) -> float:
+	if current_shock <= 0.0 or elapsed <= 0.0:
+		return maxf(current_shock, 0.0)
+	var rate := tuning.hit_shock_decay * maxf(courage, 0.1)
+	return maxf(current_shock - rate * elapsed, 0.0)
+
+
 ## Hits of the given damage it takes to bring health to zero. 0 = unknown.
 static func count_hits_left(health: float, damage: float) -> int:
 	if damage <= 0.0:
@@ -77,6 +116,20 @@ static func count_hits_left(health: float, damage: float) -> int:
 
 
 # === Private ===
+
+func _decay_shock_to(agent: GoapAgent, now: float) -> void:
+	if _last_clock < 0.0:
+		_last_clock = now
+		return
+	var elapsed := maxf(now - _last_clock, 0.0)
+	_last_clock = now
+	if elapsed <= 0.0 or agent.blackboard.hit_shock <= 0.0:
+		return
+	var courage: float = agent.character.stats.get_courage() \
+			if agent.character != null and agent.character.stats != null else 1.0
+	agent.blackboard.hit_shock = decay_hit_shock(
+			agent.blackboard.hit_shock, elapsed, courage, agent.tuning)
+
 
 ## Fills threats, distant_enemies and allies, returns the risk.
 func _assess(me: Character, blackboard: AgentBlackboard, tuning: AgentTuning) -> float:
@@ -109,3 +162,13 @@ func _assess(me: Character, blackboard: AgentBlackboard, tuning: AgentTuning) ->
 	return compute_risk(front, flank, distant, blackboard.allies.size(),
 			count_hits_left(health_left, strongest_hit), stamina_ratio,
 			blackboard.hit_shock, tuning)
+
+
+# === Signal handlers ===
+
+func _on_character_hit_received(_hit: HitData, outcome: HitOutcome) -> void:
+	if _agent == null or outcome == null:
+		return
+	_decay_shock_to(_agent, _agent.get_clock())
+	_agent.blackboard.hit_shock = apply_hit_shock(
+			_agent.blackboard.hit_shock, outcome.result, _agent.tuning)

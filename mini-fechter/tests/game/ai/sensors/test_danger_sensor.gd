@@ -130,6 +130,40 @@ func test_sensing_again_does_not_pile_up_threats() -> void:
 	assert_eq(agent.blackboard.threats.size(), 1)
 
 
+# === Hit shock ===
+
+func test_clean_hit_and_guard_break_add_shock_while_block_adds_none() -> void:
+	var after_hit := DangerSensor.apply_hit_shock(0.0, HitOutcome.Result.HIT, _tuning)
+	assert_almost_eq(after_hit, _tuning.hit_shock_amount, 0.001)
+	var after_break := DangerSensor.apply_hit_shock(0.0, HitOutcome.Result.GUARD_BROKEN, _tuning)
+	assert_almost_eq(after_break, _tuning.guard_break_shock, 0.001)
+	var after_block := DangerSensor.apply_hit_shock(0.1, HitOutcome.Result.BLOCKED, _tuning)
+	assert_almost_eq(after_block, 0.1, 0.001)
+
+
+func test_sensor_tracks_hit_shock_and_decays_with_courage() -> void:
+	var body := Helpers.spawn(self, Vector2.ZERO, 0)
+	body.stats = body.stats.duplicate()
+	body.stats.aggression = 2.0
+	body.stats.fear = 1.0  # courage = 2.0
+	var sensor := DangerSensor.new()
+	var agent := Helpers.make_agent(body)
+	agent.sensors.append(sensor)
+	agent.start(10.0)
+
+	var hit_outcome := HitOutcome.new()
+	hit_outcome.result = HitOutcome.Result.HIT
+	body.hit_received.emit(HitData.new(30.0), hit_outcome)
+	assert_almost_eq(agent.blackboard.hit_shock, agent.tuning.hit_shock_amount, 0.001)
+
+	# Decay = hit_shock_decay (0.20) * courage (2.0) * 0.5 s = 0.20
+	agent.tick(0.5)
+	agent.think()
+	assert_almost_eq(agent.blackboard.hit_shock,
+			agent.tuning.hit_shock_amount - 0.20, 0.001)
+	agent.stop()
+
+
 # === Private ===
 
 func _sense(agent: GoapAgent) -> WorldState:

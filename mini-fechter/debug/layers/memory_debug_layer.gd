@@ -25,19 +25,20 @@ func _draw_layer() -> void:
 
 func _draw_memories(observer: Character) -> void:
 	var perception := observer.perception
-	if perception == null or not observer.is_alive() or observer.stats == null:
+	if perception == null or not observer.is_alive():
 		return
-	var memory := observer.stats.sight_memory
 	for other in perception.get_known_characters():
 		if perception.can_see(other):
 			continue
-		var left := 1.0 - perception.get_time_since_seen(other) / memory if memory > 0.0 else 0.0
+		var left := perception.get_memory_remaining_ratio(other)
 		var color := ENEMY_COLOR if GameState.are_enemies(observer.team_id, other.team_id) \
 				else ALLY_COLOR
-		color.a = MAX_ALPHA * clampf(left, 0.0, 1.0)
+		color.a = MAX_ALPHA * left
 		var last_seen := perception.get_last_known_position(other)
 		draw_dashed_line(observer.global_position, last_seen, color, WIDTH, DASH)
 		draw_line(last_seen + Vector2(-CROSS_SIZE, -CROSS_SIZE),
 				last_seen + Vector2(CROSS_SIZE, CROSS_SIZE), color, WIDTH * 2.0)
 		draw_line(last_seen + Vector2(-CROSS_SIZE, CROSS_SIZE),
 				last_seen + Vector2(CROSS_SIZE, -CROSS_SIZE), color, WIDTH * 2.0)
+		if perception.is_hearsay(other):
+			draw_arc(last_seen, CROSS_SIZE + 3.0, 0.0, TAU, 16, color, WIDTH)

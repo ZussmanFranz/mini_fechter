@@ -20,6 +20,9 @@ const AUTHORED_MERGE_CELL_SCALE := 0.25
 ## rasterizer bucket size (GENERATED_MERGE_CELL_SCALE), so no two contour
 ## vertices share a bucket.
 const MERGE_EPSILON := 0.01
+## Walkable contours smaller than this (in px²) are clipping slivers that only
+## produce degenerate navmesh triangles.
+const MIN_CONTOUR_AREA := 1.0
 
 @export var street_graph: StreetGraph
 @export var start_zones: Array[StartZone] = []
@@ -73,7 +76,7 @@ func bake_level() -> void:
 	polygon.agent_radius = AGENT_RADIUS if obstruction_outlines.is_empty() else 0.0
 	polygon.cell_size = CELL_SIZE
 	var source := NavigationMeshSourceGeometryData2D.new()
-	var perimeter := _in_region(wall_outline if wall_outline.size() >= 3 else rect_outline(bounds))
+	var perimeter := _in_region(_get_walkable_perimeter())
 	if obstruction_outlines.is_empty():
 		source.add_traversable_outline(perimeter)
 		# Keep individual footprints as the fallback for authored levels.
@@ -125,6 +128,58 @@ static func _remove_near_duplicates(polygon: PackedVector2Array) -> PackedVector
 	return cleaned
 
 
+## Drops zero-width retraced spikes left by polygon clipping.
+static func _remove_clipping_spikes(polygon: PackedVector2Array) -> PackedVector2Array:
+	var result := polygon.duplicate()
+	var i := 0
+	while i < result.size() and result.size() >= 4:
+		var tip := (i + 1) % result.size()
+		var next := (i + 2) % result.size()
+		if result[i].distance_to(result[next]) <= MERGE_EPSILON:
+			result.remove_at(maxi(tip, next))
+			result.remove_at(mini(tip, next))
+			i = 0
+		else:
+			i += 1
+	return result
+
+
+## Drops vertices lying within MERGE_EPSILON of the chord between neighbors so
+## triangulation cannot emit flat triangles whose edges collide on merge.
+static func _remove_collinear(polygon: PackedVector2Array) -> PackedVector2Array:
+	var result := polygon.duplicate()
+	var i := result.size() - 1
+	while i >= 0 and result.size() >= 3:
+		var prev := result[(i - 1 + result.size()) % result.size()]
+		var next := result[(i + 1) % result.size()]
+		var closest := Geometry2D.get_closest_point_to_segment(result[i], prev, next)
+		if result[i].distance_to(closest) <= MERGE_EPSILON:
+			result.remove_at(i)
+		i -= 1
+	return result
+
+
+static func _clean_contour(polygon: PackedVector2Array) -> PackedVector2Array:
+	var cleaned := polygon
+	while cleaned.size() >= 3:
+		var before := cleaned.size()
+		cleaned = _remove_near_duplicates(cleaned)
+		cleaned = _remove_clipping_spikes(cleaned)
+		cleaned = _remove_collinear(cleaned)
+		if cleaned.size() == before:
+			break
+	return cleaned
+
+
+static func _signed_area(polygon: PackedVector2Array) -> float:
+	if polygon.size() < 3:
+		return 0.0
+	var area := 0.0
+	for i: int in polygon.size():
+		area += (polygon[i] - polygon[0]).cross(polygon[(i + 1) % polygon.size()] - polygon[0])
+	return area * 0.5
+
+
 ## Clips the union of inflated obstructions from the wall. Each resulting
 ## contour becomes a traversable outline, so the engine sees no coincident
 ## input edges.
@@ -139,18 +194,25 @@ func _walkable_contours(perimeter: PackedVector2Array) -> Array[PackedVector2Arr
 				AGENT_RADIUS, Geometry2D.JOIN_ROUND):
 			if Geometry2D.is_polygon_clockwise(grown):
 				continue
-			var blob := _remove_near_duplicates(grown)
+			var blob := _clean_contour(grown)
+			if absf(_signed_area(blob)) < MIN_CONTOUR_AREA:
+				continue
 			var i := 0
 			while i < blobs.size():
 				var merged := single_outer_contour(Geometry2D.merge_polygons(blob, blobs[i]))
 				if merged.is_empty():
 					i += 1
 				else:
-					blob = _remove_near_duplicates(merged)
+					blob = _clean_contour(merged)
 					blobs.remove_at(i)
 					i = 0
 			blobs.append(blob)
-	var walkable := Geometry2D.offset_polygon(perimeter, -AGENT_RADIUS, Geometry2D.JOIN_MITER)
+	var walkable: Array[PackedVector2Array] = []
+	for contour: PackedVector2Array in Geometry2D.offset_polygon(
+			perimeter, -AGENT_RADIUS, Geometry2D.JOIN_ROUND):
+		var poly := _clean_contour(contour)
+		if poly.size() >= 3 and absf(_signed_area(poly)) >= MIN_CONTOUR_AREA:
+			walkable.append(poly)
 	for blob: PackedVector2Array in blobs:
 		var remaining: Array[PackedVector2Array] = []
 		for contour: PackedVector2Array in walkable:
@@ -160,7 +222,12 @@ func _walkable_contours(perimeter: PackedVector2Array) -> Array[PackedVector2Arr
 			else:
 				remaining.append_array(Geometry2D.clip_polygons(contour, blob))
 		walkable = remaining
-	return walkable
+	var cleaned: Array[PackedVector2Array] = []
+	for contour: PackedVector2Array in walkable:
+		var poly := _clean_contour(contour)
+		if poly.size() >= 3 and absf(_signed_area(poly)) >= MIN_CONTOUR_AREA:
+			cleaned.append(poly)
+	return cleaned
 
 
 func _publish_navigation(polygon: NavigationPolygon) -> void:
@@ -216,6 +283,10 @@ func _discard_navigation() -> void:
 
 func _validate_navigation() -> PackedStringArray:
 	return PackedStringArray()
+
+
+func _get_walkable_perimeter() -> PackedVector2Array:
+	return wall_outline if wall_outline.size() >= 3 else rect_outline(bounds)
 
 
 func _reject_navigation(reason: String) -> void:

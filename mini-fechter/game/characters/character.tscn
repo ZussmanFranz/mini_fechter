@@ -10,6 +10,7 @@
 [ext_resource type="Script" uid="uid://phyqeua7exqv" path="res://game/characters/components/combat_component.gd" id="7_gbgld"]
 [ext_resource type="Resource" uid="uid://bpqgstk8gkpua" path="res://data/attacks/basic_melee.tres" id="8_7pd6n"]
 [ext_resource type="Script" uid="uid://cpnniak3lx3k2" path="res://game/characters/components/perception_component.gd" id="9_percep"]
+[ext_resource type="Script" uid="uid://vabrfvetpgkp" path="res://game/characters/components/comms_component.gd" id="11_fscl1"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_135rp"]
 radius = 16.0
@@ -18,7 +19,7 @@ radius = 16.0
 resource_local_to_scene = true
 radius = 300.0
 
-[node name="Character" type="CharacterBody2D" unique_id=1529981121 node_paths=PackedStringArray("health", "stamina", "combat", "locomotion", "perception")]
+[node name="Character" type="CharacterBody2D" unique_id=1529981121 node_paths=PackedStringArray("health", "stamina", "combat", "locomotion", "perception", "comms")]
 collision_layer = 2
 collision_mask = 3
 motion_mode = 1
@@ -29,6 +30,7 @@ stamina = NodePath("StaminaComponent")
 combat = NodePath("CombatComponent")
 locomotion = NodePath("LocomotionComponent")
 perception = NodePath("PerceptionComponent")
+comms = NodePath("CommsComponent")
 metadata/_custom_type_script = "uid://778mdjpn5iih"
 
 [node name="CharacterBars" type="Node2D" parent="." unique_id=1929440433 node_paths=PackedStringArray("character")]
@@ -65,6 +67,10 @@ metadata/_custom_type_script = "uid://phyqeua7exqv"
 script = ExtResource("9_percep")
 sight_area = NodePath("../SightArea")
 scan_interval = 0.25
+
+[node name="CommsComponent" type="Node" parent="." unique_id=1563522190]
+script = ExtResource("11_fscl1")
+metadata/_custom_type_script = "uid://vabrfvetpgkp"
 
 [node name="SightArea" type="Area2D" parent="." unique_id=380837001]
 collision_layer = 0

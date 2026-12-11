@@ -148,6 +148,29 @@ func test_reports_own_guard() -> void:
 	assert_false(world.get_fact(Facts.TARGET_IN_REACH), "no target: written as false")
 
 
+func test_reported_unseen_enemy_plans_approach_then_attack() -> void:
+	var me := Helpers.spawn(self, Vector2.ZERO, 0, Helpers.FighterScene)
+	var enemy := Helpers.spawn(self, Vector2(500, 0), 1)  # out of 300 px sight range
+	await wait_physics_frames(Helpers.PHYSICS_FRAMES)
+	assert_true(me.perception.report_character(enemy, enemy.global_position, 0.0, 10.0))
+
+	_agent = Helpers.make_agent(me)
+	var world := WorldState.new()
+	TargetSensor.new().sense(_agent, world)
+	CombatSensor.new().sense(_agent, world)
+	assert_false(_agent.blackboard.target_visible)
+	assert_false(world.get_fact(Facts.TARGET_IN_REACH))
+	assert_true(world.get_fact(Facts.TARGET_ATTACKABLE))
+
+	var plan := GoapPlanner.new().plan(world, KillGoal.new().get_desired_state(_agent),
+			[ApproachAction.new(), AttackAction.new(), WaitAction.new()], _agent)
+	assert_true(plan.is_found)
+	var names: Array[StringName] = []
+	for action in plan.actions:
+		names.append(action.name)
+	assert_eq(names, [&"Approach", &"Attack"])
+
+
 # === Private ===
 
 ## Waits for perception to scan, then runs the sensors in the agent's order.

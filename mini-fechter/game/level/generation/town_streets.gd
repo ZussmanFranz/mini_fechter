@@ -21,7 +21,8 @@ static func build(layout: TownLayout, settings: TownGenSettings, rng: RandomNumb
 			TownGenSettings.MIN_STREET_WIDTH, settings.artery_max_width)
 	var secondary_width := clampf(settings.secondary_base_width * settings.street_width_scale,
 			TownGenSettings.MIN_STREET_WIDTH, settings.secondary_max_width)
-	var safe_bounds := layout.bounds.grow(-WALL_INSET - width * 0.5 - settings.min_block_depth)
+	var safe_bounds := layout.bounds.grow(
+			-WALL_INSET - LevelGeometry.WALL_THICKNESS - width * 0.5 - settings.min_block_depth)
 	if not safe_bounds.has_area():
 		layout.errors.append("Town bounds cannot fit streets and their wall clearance.")
 		return
@@ -45,6 +46,7 @@ static func build(layout: TownLayout, settings: TownGenSettings, rng: RandomNumb
 	if not _wall_contains_graph(layout.wall_outline, graph, settings):
 		layout.errors.append("Wall is invalid or lacks clearance around the streets.")
 		return
+	layout.wall_inner_face = LevelGeometry.wall_inner_face(layout.wall_outline)
 	_extend_gates(graph, gates, layout.wall_outline)
 	_finalize_graph(graph, gates, settings)
 	layout.errors.append_array(graph.get_errors(settings.max_edge_length))
@@ -265,7 +267,8 @@ static func _secondary_clear(graph: StreetGraph, ends: Vector2i, path: PackedVec
 
 
 static func _extend_gates(graph: StreetGraph, gates: PackedInt32Array, wall: PackedVector2Array) -> void:
-	var walkable := Geometry2D.offset_polygon(wall, -GATE_NAV_MARGIN, Geometry2D.JOIN_MITER)
+	var walkable := Geometry2D.offset_polygon(LevelGeometry.wall_inner_face(wall),
+			-GATE_NAV_MARGIN, Geometry2D.JOIN_MITER)
 	var reach := _largest_polygon(walkable)
 	var span := _wall_span(wall)
 	for gate: int in gates:
@@ -480,10 +483,11 @@ static func _build_wall(layout: TownLayout, settings: TownGenSettings,
 		layout.errors.append("Street footprint union is disconnected.")
 		return PackedVector2Array()
 
-	var depth := settings.min_block_depth
+	var wall_pad := LevelGeometry.WALL_THICKNESS
+	var depth := settings.min_block_depth + wall_pad
 	var envelope := _largest_polygon(Geometry2D.offset_polygon(pieces[0], depth, Geometry2D.JOIN_ROUND))
-	var cap := _largest_polygon(Geometry2D.offset_polygon(pieces[0], settings.max_block_depth,
-			Geometry2D.JOIN_ROUND))
+	var cap := _largest_polygon(Geometry2D.offset_polygon(pieces[0],
+			settings.max_block_depth + wall_pad, Geometry2D.JOIN_ROUND))
 	var box := layout.bounds.grow(-WALL_INSET)
 	var center := graph.positions[layout.center]
 	var half_size := box.size * 0.5
@@ -636,7 +640,9 @@ static func _wall_edge_clears_graph(from: Vector2, to: Vector2, graph: StreetGra
 	for id: int in graph.widths.size():
 		var a := graph.positions[graph.edges[2 * id]]
 		var b := graph.positions[graph.edges[2 * id + 1]]
-		var required := graph.widths[id] * 0.5 + settings.min_block_depth * settings.wall_clearance_fraction
+		var required := graph.widths[id] * 0.5 \
+				+ settings.min_block_depth * settings.wall_clearance_fraction \
+				+ LevelGeometry.WALL_THICKNESS
 		var closest := Geometry2D.get_closest_points_between_segments(a, b, from, to)
 		if closest[0].distance_squared_to(closest[1]) < required * required:
 			return false

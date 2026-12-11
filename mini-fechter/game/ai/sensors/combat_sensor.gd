@@ -13,9 +13,13 @@ func sense(agent: GoapAgent, world: WorldState) -> void:
 	var target := blackboard.target
 	var in_reach := false
 	var attackable := false
-	if me != null and target != null and blackboard.target_visible:
-		in_reach = is_in_reach(me, target)
-		attackable = is_attackable_to(me, target, agent.tuning)
+	if me != null and target != null:
+		if blackboard.target_visible:
+			in_reach = is_in_reach(me, target)
+			attackable = is_attackable_to(me, target, agent.tuning)
+		else:
+			# Positive estimation for target from memory
+			attackable = true
 	world.set_fact(Facts.TARGET_IN_REACH, in_reach)
 	world.set_fact(Facts.TARGET_ATTACKABLE, attackable)
 	world.set_fact(Facts.GUARDING, me != null and me.combat != null and me.combat.is_guarding())

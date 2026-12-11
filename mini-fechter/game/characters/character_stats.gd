@@ -29,6 +29,13 @@ extends Resource
 ## known position. 0 forgets at once.
 @export_range(0.0, 30.0, 0.1, "suffix:s") var sight_memory: float = 2.5
 
+@export_group("Comms")
+## Maximum distance a shout reaches in open space. Each wall between speaker
+## and listener cuts the remaining range (see CommsComponent.wall_attenuation).
+@export_range(0.0, 2000.0, 10.0, "suffix:px") var comms_range: float = 380.0
+## How long an enemy reported by an ally (or an order) stays in memory.
+@export_range(0.0, 60.0, 0.5, "suffix:s") var comms_memory: float = 10.0
+
 @export_group("Health")
 ## Health at the start of a fight.
 @export_range(1.0, 1000.0, 1.0) var max_health: float = 100.0

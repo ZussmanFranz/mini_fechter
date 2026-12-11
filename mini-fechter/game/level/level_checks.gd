@@ -36,7 +36,8 @@ static func check_geometry(graph: StreetGraph, bounds: Rect2,
 	return errors
 
 static func check_zones(graph: StreetGraph, zones: Array[StartZone], max_gang_size: int,
-		minimum_distance: float = 0.0, diameter: float = -1.0) -> PackedStringArray:
+		minimum_distance: float = 0.0, diameter: float = -1.0,
+		gang_sizes: PackedInt32Array = PackedInt32Array()) -> PackedStringArray:
 	var errors := PackedStringArray()
 	if zones.size() != 2:
 		return PackedStringArray(["Expected exactly two start zones."])
@@ -44,7 +45,8 @@ static func check_zones(graph: StreetGraph, zones: Array[StartZone], max_gang_si
 	var ids := PackedInt32Array()
 	for id: int in zones.size():
 		var zone := zones[id]
-		if zone == null or zone.spawn_points.is_empty() or zone.spawn_points.size() < max_gang_size:
+		var required := gang_sizes[id] if id < gang_sizes.size() else max_gang_size
+		if zone == null or zone.spawn_points.is_empty() or zone.spawn_points.size() < required:
 			errors.append("Start zone %d has too few points." % id)
 			continue
 		if not zone.facing.is_normalized():

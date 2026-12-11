@@ -2,10 +2,19 @@
 
 [ext_resource type="PackedScene" uid="uid://b6wy08awf1a7d" path="res://game/characters/character.tscn" id="1_r1xmu"]
 [ext_resource type="Script" uid="uid://b0emkxbve0rfx" path="res://game/characters/controllers/player_controller.gd" id="2_1v6mv"]
+[ext_resource type="Resource" uid="uid://f5xyi2umnv4m" path="res://data/characters/captain_stats.tres" id="2_24r3k"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_8xkr1"]
+resource_local_to_scene = true
+radius = 300.0
 
 [node name="Captain" unique_id=1529981121 node_paths=PackedStringArray("initial_controller") instance=ExtResource("1_r1xmu")]
+stats = ExtResource("2_24r3k")
 initial_controller = NodePath("PlayerController")
 
 [node name="PlayerController" type="Node" parent="." index="2" unique_id=1248326352]
 script = ExtResource("2_1v6mv")
 metadata/_custom_type_script = "uid://b0emkxbve0rfx"
+
+[node name="CollisionShape2D" parent="SightArea" parent_id_path=PackedInt32Array(380837001) index="0" unique_id=248485284]
+shape = SubResource("CircleShape2D_8xkr1")

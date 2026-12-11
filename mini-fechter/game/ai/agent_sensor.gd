@@ -12,6 +12,16 @@ extends RefCounted
 ## PerceptionComponent, never through GameState or the scene tree.
 
 
+## Override: called when the agent starts running (e.g. connect signals).
+func start(_agent: GoapAgent) -> void:
+	pass
+
+
+## Override: called when the agent stops running (e.g. disconnect signals).
+func stop(_agent: GoapAgent) -> void:
+	pass
+
+
 ## Override: read agent.character, write `world` and agent.blackboard.
 func sense(_agent: GoapAgent, _world: WorldState) -> void:
 	pass

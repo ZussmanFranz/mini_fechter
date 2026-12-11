@@ -4,6 +4,9 @@ extends GutTest
 ## is checked in the sandbox, not here.
 
 
+const Helpers := preload("res://tests/game/ai/sensors/sensor_test_helpers.gd")
+
+
 # === away_direction ===
 
 func test_away_direction_points_away_from_one_threat() -> void:
@@ -80,3 +83,22 @@ func test_cost_grows_with_path_length() -> void:
 	var far := RetreatAction.cost_for_length(300.0, tuning)
 	assert_gt(far, near)
 	assert_eq(near, 1.0)
+
+
+func test_retreat_fails_early_when_navigation_stalls() -> void:
+	var floor_region := Helpers.spawn_walkable_floor(self)
+	var me := Helpers.spawn(self, Vector2.ZERO, 0, Helpers.FighterScene)
+	me.get_controller().enabled = false
+	Helpers.spawn(self, Vector2(40, 0), 1)
+	await Helpers.wait_for_navigation(self, floor_region)
+	var agent := Helpers.make_agent(me)
+	agent.tuning.retreat_stall_timeout = 0.4
+	DangerSensor.new().sense(agent, agent.world_state)
+
+	var action := RetreatAction.new()
+	action.enter(agent)
+	me.navigation.tick(0.2)
+	assert_eq(action.tick(agent, 0.2), GoapAction.Status.RUNNING)
+	me.navigation.tick(0.25)
+	assert_eq(action.tick(agent, 0.25), GoapAction.Status.FAILED)
+	action.exit(agent)

@@ -32,8 +32,6 @@ func is_valid(agent: Object) -> bool:
 	var me := agent as GoapAgent
 	if me.character == null or me.blackboard.target == null:
 		return false
-	if not me.blackboard.target_visible:
-		return false
 	var body := me.character
 	if body.combat == null or body.combat.attack == null or body.stamina == null:
 		return false

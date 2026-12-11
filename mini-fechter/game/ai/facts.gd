@@ -8,7 +8,8 @@ extends RefCounted
 ## Who writes each fact:
 ## - TargetSensor: HAS_TARGET, TARGET_DEAD;
 ## - CombatSensor: TARGET_IN_REACH, TARGET_ATTACKABLE, GUARDING;
-## - DangerSensor: IN_DANGER.
+## - DangerSensor: IN_DANGER;
+## - PatrolSensor: PATROLLED.
 
 ## A living enemy is chosen as the target (seen or remembered).
 const HAS_TARGET := &"has_target"
@@ -24,6 +25,9 @@ const TARGET_DEAD := &"target_dead"
 const GUARDING := &"guarding"
 ## Risk is above the danger threshold (see DangerSensor).
 const IN_DANGER := &"in_danger"
+## The band's next patrol node has been checked. PatrolSensor always writes
+## false; only PatrolAction's effect makes it true, inside the planner.
+const PATROLLED := &"patrolled"
 
 ## All facts, e.g. for the debug overlay.
 const ALL: Array[StringName] = [
@@ -33,4 +37,5 @@ const ALL: Array[StringName] = [
 	TARGET_DEAD,
 	GUARDING,
 	IN_DANGER,
+	PATROLLED,
 ]
