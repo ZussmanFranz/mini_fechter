@@ -1,29 +1,235 @@
-\chapter{Implementacja, testowanie, weryfikacja i walidacja}
+\chapter{Implementacja, testowanie, weryfikacja i walidacja (Yauheni Pyryeu)}
 \label{chap:impl_test}
 
-Niniejszy rozdział streszcza wyniki kodowania podsystemów oraz prezentuje metodologię i wyniki testów oprogramowania. Omówiono specyfikację środowiska testowego, pomiary wydajności i przeprowadzono weryfikację realizacji macierzy wymagań, a także walidację docelową produktu.
+Niniejszy rozdział szczegółowo omawia implementację modułu GOAP w środowisku demonstracyjnym \texttt{mini\_fechter}: przestrzeń faktów symbolicznych, architekturę sensorów, celów i akcji, zasadę informacyjnej izolacji agenta, cykl wykonawczy \texttt{GoapAgent}, mechanizmy rozkładu obciążenia obliczeniowego w czasie, warstwowy tryb deweloperski oraz zautomatyzowane testy w szkielecie GUT. W końcowej części przedstawiono stanowisko do pomiarów wydajności wraz z miejscem na analizę wykresową oraz weryfikację macierzy wymagań z rozdziału 4.
 
-\section{Szczegóły implementacji modułu}
+\section{Szczegóły implementacji modułu GOAP}
+Implementacja w języku GDScript (Godot Engine 4.x \cite{godot_engine}) została zorganizowana z zachowaniem ścisłej separacji warstw. Rdzeń algorytmu (\texttt{core/goap/}) nie posiada żadnych zależności od klas gry ani drzewa sceny, natomiast warstwa domeny (\texttt{game/ai/}) dostarcza konkretny zestaw sensorów, celów, akcji i rozkazów taktycznych.
 
-TODO
+\subsection{Przestrzeń faktów i separacja danych ciągłych}
+Symboliczny stan świata (\texttt{WorldState}) operuje wyłącznie prostymi wartościami logicznymi indeksowanymi stałymi \texttt{StringName} zgromadzonymi w klasie \texttt{Facts}. Zastosowano rygorystyczną semantykę dopasowania: brakujący fakt nigdy nie spełnia warunku \texttt{false}, a wartości porównywane są ściśle z uwzględnieniem typu (np. wartość logiczna \texttt{true} nie odpowiada liczbie \texttt{1}). Dzięki temu pominięcie zapisu przez dowolny sensor natychmiast objawia się jako brak planu zamiast prowadzić do ukrytego błędu decyzyjnego. Z kolei wszystkie dane ciągłe i referencje obiektowe (wybrany przeciwnik, jego zapamiętana pozycja, listy zagrożeń i sojuszników, poziom ryzyka \texttt{risk}, wygasający szok po trafieniu \texttt{hit\_shock}, aktywny rozkaz \texttt{Order} oraz wiedza patrolowa \texttt{GangKnowledge}) przechowywane są w \texttt{AgentBlackboard}.
+
+Pełny zbiór dziewięciu faktów symbolicznych wykorzystywanych przez planer zestawiono w tabeli \ref{tab:goap_facts}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Zbiór faktów symbolicznych \texttt{WorldState} w implementacji agenta taktycznego}
+    \label{tab:goap_facts}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|l|l|X|}
+        \hline
+        \textbf{Fakt (\texttt{Facts})} & \textbf{Sensor zapisujący} & \textbf{Rola w planowaniu (cele i akcje)} \\ \hline
+        \texttt{HAS\_TARGET} & \texttt{TargetSensor} & Warunek wstępny dla \texttt{Approach}, \texttt{Attack} i \texttt{Wait}. \\ \hline
+        \texttt{TARGET\_DEAD} & \texttt{TargetSensor} & Zawsze \texttt{false} w stanie bieżącym; cel \texttt{KillGoal}, efekt \texttt{AttackAction}. \\ \hline
+        \texttt{TARGET\_IN\_REACH} & \texttt{CombatSensor} & Warunek wstępny \texttt{AttackAction}; ustawiany przez \texttt{ApproachAction}, resetowany przez \texttt{WaitAction}. \\ \hline
+        \texttt{TARGET\_ATTACKABLE} & \texttt{CombatSensor} & Warunek wstępny \texttt{AttackAction}; spełniany przez \texttt{WaitAction} w razie gardy lub zmęczenia. \\ \hline
+        \texttt{GUARDING} & \texttt{CombatSensor} & Informuje o aktywnej gardzie postaci; efekt dodatkowy \texttt{GuardAction}. \\ \hline
+        \texttt{IN\_DANGER} & \texttt{DangerSensor} & Warunek aktywacji \texttt{SurviveGoal} (dążenie do \texttt{false}); znoszony przez \texttt{RetreatAction} i \texttt{GuardAction}. \\ \hline
+        \texttt{PATROLLED} & \texttt{PatrolSensor} & Zawsze \texttt{false} w stanie bieżącym; cel \texttt{PatrolGoal}, efekt \texttt{PatrolAction}. \\ \hline
+        \texttt{AT\_ORDER\_POSITION} & \texttt{OrderSensor} & Cel \texttt{AttackOrderGoal} i warunek wstępny \texttt{HoldStationAction}; efekt \texttt{MoveToOrderAction}. \\ \hline
+        \texttt{ON\_STATION} & \texttt{OrderSensor} & Cel \texttt{HoldOrderGoal} oraz \texttt{EscortOrderGoal}; efekt \texttt{HoldStationAction}. \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+\subsection{Potok sensorów (\texttt{AgentSensor})}
+W każdym cyklu myślenia \texttt{GoapAgent} tworzy świeżą instancję \texttt{WorldState} i uruchamia kolejno pięć sensorów. Kolejność w potoku ma znaczenie, ponieważ późniejsze sensory mogą korzystać z wyników zapisanych w \texttt{AgentBlackboard} przez sensory wcześniejsze.
+
+\begin{enumerate}
+    \item \textbf{\texttt{TargetSensor}} -- przegląda listę znanych przeciwników (widzianych bezpośrednio lub zapamiętanych) i każdemu kandydatowi przypisuje koszt wyboru (im niższa wartość, tym lepszy cel):
+    \begin{equation}
+        S(e) = d(e) - B_{\text{order}}(e) + P_{\text{unseen}} \cdot \mathbb{I}[\neg \text{vis}(e)] - B_{\text{open}} \cdot \mathbb{I}[\text{open}(e)],
+        \label{eq:target_score}
+    \end{equation}
+    gdzie $d(e)$ to odległość do znanej pozycji wroga, $P_{\text{unseen}}$ stanowi karę dla celu znanego jedynie z pamięci, $B_{\text{open}}$ nagradza przeciwnika odsłoniętego, a $B_{\text{order}}(e)$ pochodzi z aktywnego rozkazu (np. ochrona okolic VIP-a lub priorytet celu wskazanego przez \texttt{AttackOrder}) i jest skalowane parametrem lojalności \texttt{loyalty}. Zmiana celu wymaga przewagi przekraczającej margines \texttt{target\_switch\_margin}, co eliminuje drgania wyboru między dwoma równie bliskimi wrogami (wyjątkiem jest natychmiastowe namierzenie celu wskazanego bezpośrednio w \texttt{AttackOrder}).
+    \item \textbf{\texttt{CombatSensor}} -- działa bezpośrednio po \texttt{TargetSensor} i ocenia relację bojową z wybranym celem. Dla przeciwnika widocznego wyznacza zasięg ataku (\texttt{TARGET\_IN\_REACH}) oraz możliwość zadania skutecznego ciosu (\texttt{TARGET\_ATTACKABLE}). Cel uznawany jest za otwarty, gdy znajduje się w fazie odzyskiwania równowagi lub ogłuszenia, nie osłania kierunku ataku gardą albo brakuje mu wytrzymałości na zablokowanie ciosu. W przypadku aktywnej gardy przeciwnika atak pozostaje dopuszczalny, o ile agent ma wystarczającą przewagę wytrzymałości ważoną odwagą (\texttt{courage}). Dla celu znanego wyłącznie z pamięci sensor przyjmuje optymistycznie \texttt{TARGET\_ATTACKABLE = true} oraz \texttt{TARGET\_IN\_REACH = false}, pozwalając planerowi ułożyć ciąg \texttt{Approach $\rightarrow$ Attack} i zweryfikować zapamiętaną pozycję.
+    \item \textbf{\texttt{DangerSensor}} -- podłącza się do sygnału otrzymania ciosu (\texttt{hit\_received}), utrzymując w \texttt{AgentBlackboard} wygasający impuls szoku \texttt{hit\_shock} (odważniejsi wojownicy odzyskują opanowanie szybciej). Podczas skanowania dzieli widocznych wrogów na frontalnych, flankujących (poza kątem gardy, z mnożnikiem \texttt{flank\_threat\_multiplier}) oraz dalekich (poza \texttt{threat\_range}, z wagą \texttt{distant\_threat\_multiplier}), odejmując wsparcie pobliskich sojuszników. Wyznacza poziom ryzyka w przedziale $[0, 1]$:
+    \begin{equation}
+        R = \operatorname{clamp}_{0}^{1}\!\Big(T \cdot w_T + f_{\text{me}} \cdot w_{\text{wound}} \cdot (1 - f_{\text{en}} \cdot r_{\text{mut}}) + (1 - s) \cdot w_{\text{exh}} + \sigma_{\text{shock}} - f_{\text{en}} \cdot r_{\text{weak}}\Big),
+        \label{eq:danger_risk}
+    \end{equation}
+    gdzie $T \ge 0$ to ważona liczba zagrożeń po uwzględnieniu sojuszników, $s \in [0, 1]$ to poziom wytrzymałości, $\sigma_{\text{shock}}$ to bieżący szok po trafieniu, a $f_{\text{me}}, f_{\text{en}} \in [0, 1]$ oznaczają współczynniki kruchości własnej oraz sumarycznej kruchości widocznych wrogów (wyznaczane hiperbolicznie z liczby ciosów pozostałych do pokonania: $0$ dla $\ge 4$ ciosów, rosnąc do $1$ przy 1 ciosie). Człony z $f_{\text{en}}$ realizują względną ocenę sił -- ciężko ranny agent nie wpada w panikę wobec równie rannego pojedynczego przeciwnika. Fakt \texttt{IN\_DANGER} podlega dwuprogowej histerezie (\texttt{danger\_enter\_threshold} i \texttt{danger\_exit\_threshold}).
+    \item \textbf{\texttt{PatrolSensor}} -- aktualizuje współdzieloną w drużynie pamięć patrolową \texttt{GangKnowledge}, oznaczając węzły grafu ulic w promieniu wizyty (oraz widoczne w linii wzroku węzły końcowe, takie jak bramy i ślepe zaułki) jako świeżo sprawdzone, po czym zapisuje \texttt{PATROLLED = false}, aby cel patrolowania mógł zawsze wygenerować plan, gdy nie występują pilniejsze priorytety.
+    \item \textbf{\texttt{OrderSensor}} -- weryfikuje ważność bieżącego rozkazu w tablicy (automatycznie usuwając rozkazy nieaktualne, np. po śmierci celu lub ochranianego lidera), sprawdza warunek ukończenia dla rozkazów jednorazowych (\texttt{AttackOrder}) oraz wyznacza fakty \texttt{AT\_ORDER\_POSITION} i \texttt{ON\_STATION}.
+\end{enumerate}
+
+\subsection{Zasada braku „telepatii” i informacyjna izolacja agenta}
+Wiarygodność zachowań sterowanych przez GOAP wymaga, aby agent podejmował decyzje wyłącznie na podstawie informacji dostępnych mu w świecie gry, a nie poprzez bezpośrednie odczytywanie globalnego stanu sceny (\texttt{GameState}) czy współrzędnych wszystkich obiektów. W projektowanym systemie zasadę „nietelepatyczności” wymuszono architektonicznie:
+\begin{itemize}
+    \item \textbf{Percepcja lokalna i pamięć krótkotrwała:} sensory bojowe i taktyczne (\texttt{TargetSensor}, \texttt{CombatSensor}, \texttt{DangerSensor}) odczytują wiedzę o innych postaciach wyłącznie z lokalnego \texttt{PerceptionComponent}. Przeciwnik jest widoczny jedynie w zasięgu wzroku przy nieprzesłoniętej linii widoczności LOS (ang. \textit{line of sight}), a po zejściu z pola widzenia pozostaje w pamięci pod ostatnią znaną pozycją przez ograniczony czas (\texttt{sight\_memory}). W przypadku braku kontaktu wzrokowego agent podchodzi do zapamiętanego miejsca (\texttt{ApproachAction} w trybie \texttt{MEMORY}) i zapomina cel, jeśli zastanie tam pustą przestrzeń.
+    \item \textbf{Fizyczna propagacja informacji głosowej:} wymiana ostrzeżeń pomiędzy sojusznikami (\texttt{ENEMY\_SPOTTED}, \texttt{HELP\_NEEDED}) odbywa się przez \texttt{CommsComponent}, który ogranicza zasięg głosu geometrycznym tłumieniem przez ściany, wprowadza opóźnienie retransmisji i limit przeskoków (\texttt{max\_hops}). Przekazane wiadomości trafiają do pamięci jako informacja z drugiej ręki (\textit{hearsay}) i nigdy nie są traktowane jako bezpośredni kontakt wzrokowy.
+    \item \textbf{Brak wycieku pozycji w rozkazach:} nawet rozkaz ataku na konkretną postać (\texttt{AttackOrder}) nie ujawnia jej bieżącej pozycji -- dopóki wróg nie zostanie zauważony lub zgłoszony przez sojuszników, punktem docelowym pozostają wyłącznie współrzędne znane w momencie wydania rozkazu (co zabezpieczono dedykowanym testem w GUT).
+\end{itemize}
+
+\textbf{Jedynym świadomym wyjątkiem} od ścisłej izolacji informacyjnej jest algorytm sprawdzania grafu ulic podczas patrolu (\texttt{GangKnowledge} w połączeniu z \texttt{PatrolSensor} i \texttt{PatrolAction}). Każdy oddział współdzieli jedną instancję \texttt{GangKnowledge} przechowującą czasy ostatnich wizyt w węzłach grafu \texttt{StreetGraph}: gdy dowolny wojownik sprawdzi dane skrzyżowanie lub zaułek, znacznik świeżości tego węzła aktualizuje się natychmiast dla całej drużyny. Rozwiązanie to stanowi celowy kompromis projektowy -- pozwala uniknąć zbędnego dublowania tras patrolowych przez sojuszników bez rozbudowywania protokołu komunikacji głosowej o okresową synchronizację topologii mapy, przy zachowaniu pełnej nietelepatyczności w całej warstwie walki, oceny zagrożeń i wykonywania rozkazów.
+
+\subsection{Hierarchia celów (\texttt{GoapGoal}) i dynamiczne priorytety}
+Zamiast sztywnej maszyny trybów, decyzje agenta wyłaniają się z dynamicznej rywalizacji siedmiu celów ocenianych przez \texttt{GoapPlanner.\allowbreak plan\_best()} (tabela \ref{tab:goap_goals}).
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Zestawienie celów GOAP zaimplementowanych dla agenta taktycznego}
+    \label{tab:goap_goals}
+    \footnotesize\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|l|l|X|}
+        \hline
+        \textbf{Cel (\texttt{GoapGoal})} & \textbf{Stan pożądany} & \textbf{Warunek aktywności i reguła priorytetu} \\ \hline
+        \texttt{KillGoal} & \texttt{TARGET\_DEAD = true} & Aktywny przy znanym celu (wygaszany w \texttt{IN\_DANGER} bez bliskich wrogów, o ile cel nie jest bliski dobicia). Bazowo \texttt{aggression}, zmniejszany u rannego przeciw dalekiemu zdrowemu wrogowi, wzmacniany premią dobicia, samoobroną w zwarciu oraz premią \texttt{AttackOrder} skalowaną \texttt{loyalty}. \\ \hline
+        \texttt{SurviveGoal} & \texttt{IN\_DANGER = false} & Aktywny wyłącznie przy \texttt{IN\_DANGER = true}. Priorytet wyznaczany jako $\text{fear} \cdot R \cdot w_{\text{survive}}$. \\ \hline
+        \texttt{HoldOrderGoal} & \texttt{ON\_STATION = true} & Aktywny przy \texttt{HoldOrder}. Priorytet rośnie liniowo z odległością od posterunku aż do granicy smyczy (z histerezą powrotu), słabnie podczas walki z wrogiem w strefie ochrony i jest skalowany przez \texttt{loyalty}. \\ \hline
+        \texttt{EscortOrderGoal} & \texttt{ON\_STATION = true} & Aktywny przy \texttt{EscortOrder}. Analogiczna ciągła krzywa powrotu względem pozycji VIP-a, łagodzona przy zagrożeniu w promieniu ochrony VIP-a, skalowana przez \texttt{loyalty}. \\ \hline
+        \texttt{AttackOrderGoal} & \texttt{AT\_ORDER\_POSITION = true} & Aktywny przy \texttt{AttackOrder}. Priorytet narasta proporcjonalnie do dystansu do celu natarcia i jest skalowany przez \texttt{loyalty}. \\ \hline
+        \texttt{PatrolGoal} & \texttt{PATROLLED = true} & Aktywny w trakcie trwania starcia, jeśli istnieje graf ulic w \texttt{GangKnowledge}. Stały niski priorytet ponad \texttt{IdleGoal}, poniżej walki i rozkazów. \\ \hline
+        \texttt{IdleGoal} & $\emptyset$ (brak wymagań) & Zawsze aktywny z najniższym priorytetem; gwarantuje zwrócenie poprawnego, pustego planu zamiast stanu „brak planu”. \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+Dla celów defensywnych (\texttt{HoldOrderGoal} i \texttt{EscortOrderGoal}) zastosowano ciągłą funkcję priorytetu zależną od dystansu $d$ do punktu zakotwiczenia: w strefie komfortu utrzymuje się bazowa waga, pomiędzy strefą komfortu a promieniem smyczy rośnie liniowo (przewyższając typową agresję), a po przekroczeniu smyczy narasta dalej wraz z premią histerezy powrotu, zapobiegając porzucaniu formacji w pogoni za odległym przeciwnikiem. Jednocześnie, jeśli znany przeciwnik wejdzie w promień ochrony posterunku lub VIP-a, priorytet powrotu ulega złagodzeniu, umożliwiając natychmiastową walkę w obronie wyznaczonej strefy.
+
+\subsection{Zestaw akcji (\texttt{GoapAction}) i emergentna kompozycja planów}
+Jedną z najważniejszych korzyści inżynierskich zaobserwowanych w projekcie była wysoka łatwość projektowania i testowania pojedynczych akcji. Każda z ośmiu akcji (tabela \ref{tab:goap_actions}) zamyka lokalną mechanikę ruchu, walki lub utrzymania pozycji w izolowanej klasie, nie znając pozostałych akcji ani celów.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Zestawienie akcji GOAP, ich warunków wstępnych, efektów i modelu kosztu}
+    \label{tab:goap_actions}
+    \footnotesize\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|l|p{2.9cm}|p{2.7cm}|X|}
+        \hline
+        \textbf{Akcja} & \textbf{Preconditions} & \textbf{Effects} & \textbf{Koszt i kluczowa logika wykonania} \\ \hline
+        \texttt{Approach} & \texttt{HAS\_TARGET} & \texttt{TARGET\_IN\_REACH} & Koszt rośnie z dystansem. Dobiera tryb podejścia: bezpośredni, frontalny, oskrzydlający poza kąt gardy lub marsz do zapamiętanej pozycji. \\ \hline
+        \texttt{Attack} & \texttt{HAS\_TARGET}, \texttt{TARGET\_IN\_REACH}, \texttt{TARGET\_ATTACKABLE} & \texttt{TARGET\_DEAD} & Stały koszt bazowy. Zwraca się ku celowi i wyprowadza cios; \textbf{nieprzerywalna} w fazie zamachu (\texttt{WINDUP}), kończy się w momencie uderzenia. \\ \hline
+        \texttt{Wait} & \texttt{HAS\_TARGET} & \texttt{TARGET\_ATTACKABLE}, $\neg$\texttt{TARGET\_IN\_REACH} & Utrzymuje dystans poza zasięgiem ciosu do otwarcia gardy celu lub regeneracji. Reset \texttt{TARGET\_IN\_REACH} wymusza plan \texttt{Wait $\rightarrow$ Approach $\rightarrow$ Attack}. \\ \hline
+        \texttt{Guard} & $\emptyset$ & $\neg$\texttt{IN\_DANGER}, \texttt{GUARDING} & Koszt rośnie ze zmęczeniem, flankowaniem, przewagą liczebną i krytyczną raną. Po limicie czasu wchodzi w okres odnowienia (ochrona przed patem). \\ \hline
+        \texttt{Retreat} & $\emptyset$ & $\neg$\texttt{IN\_DANGER} & Wyznacza wektor odwrotu ważony odwrotnością odległości (lub kierunki boczne przy okrążeniu) i weryfikuje bezpieczeństwo trasy na NavMesh; koszt rośnie z długością. \\ \hline
+        \texttt{Patrol} & $\emptyset$ & \texttt{PATROLLED} & Wybiera z \texttt{GangKnowledge} węzeł według dawności wizyty, dystansu i typu skrzyżowania (z losowym rozrzutem); omija ostatni zablokowany węzeł. \\ \hline
+        \texttt{MoveToOrder} & $\emptyset$ & \texttt{AT\_ORDER\_POSITION} & Wspólna akcja dla \texttt{Hold}, \texttt{Attack} i \texttt{Escort}. Stosuje wewnętrzny promień zatrzymania i ustępuje na obrzeżu tłumu (\texttt{order\_crowd\_margin}). \\ \hline
+        \texttt{HoldStation} & \texttt{AT\_ORDER\_POSITION} & \texttt{ON\_STATION} & Wspólna akcja dla rozkazów trwałych (\texttt{Hold}, \texttt{Escort}). Utrzymuje stanowisko i obserwuje cele; kończy się porażką przy zmianie rozkazu lub odejściu lidera. \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+Dzięki deklaratywnemu powiązaniu przez fakty \texttt{WorldState}, planer \texttt{GoapPlanner} samodzielnie komponuje nietrywialne łańcuchy zachowań bez ręcznego kodowania przejść:
+\begin{itemize}
+    \item \textbf{Taktyczne wyczekiwanie (\texttt{Wait $\rightarrow$ Approach $\rightarrow$ Attack}):} gdy zmęczony agent napotyka wroga w gardzie, \texttt{CombatSensor} ustawia \texttt{TARGET\_\allowbreak ATTACKABLE = false}. Ponieważ \texttt{WaitAction} w efektach zeruje \texttt{TARGET\_IN\_REACH}, planer nie próbuje najpierw podejść i dopiero cofać się, lecz układa poprawną sekwencję wycofania na dystans, poczekania na otwarcie i ponownego wejścia w cios.
+    \item \textbf{Konkurencja obrony (\texttt{Retreat} vs \texttt{Guard} vs rozpaczliwy \texttt{Attack}):} w stanie \texttt{IN\_DANGER} zdrowy agent z jednym frontalnym wrogiem może wybrać gardę, lecz przy oskrzydleniu, przewadze liczebnej lub 1 ciosie do śmierci dynamiczny koszt \texttt{GuardAction} przewyższa koszt \texttt{RetreatAction}. Gdy jednak droga odwrotu jest odcięta przez ściany, \texttt{RetreatAction.\allowbreak is\_valid()} zwraca \texttt{false} i agent broni się gardą, a po wyczerpaniu wytrzymałości lub wygaśnięciu limitu czasu gardy planer automatycznie schodzi do kolejnego osiągalnego celu -- desperackiego kontrataku (\texttt{KillGoal}).
+    \item \textbf{Kompozycja rozkazów z dwóch wspólnych akcji:} wprowadzenie całego podsystemu rozkazów (\texttt{HoldOrder}, \texttt{AttackOrder}, \texttt{EscortOrder}) nie wymagało modyfikacji żadnej istniejącej akcji walki, ucieczki ani patrolu. Planer sam buduje ciąg \texttt{MoveToOrder $\rightarrow$ HoldStation}, gdy wojownik jest poza stanowiskiem, albo pojedynczy krok \texttt{HoldStation}, gdy stoi już na wyznaczonej pozycji lub przedniej flance lidera ($\pm 55^\circ$ w \texttt{EscortOrder}). Ten sam mechanizm wykorzystano w module \texttt{BandSetup} do formowania oddziałów bez tworzenia osobnej logiki szyków.
+\end{itemize}
+
+\subsection{Cykl wykonawczy \texttt{GoapAgent} i rozłożenie obciążenia w czasie}
+Klasa \texttt{GoapAgent} zarządza cyklem życia planów każdego wojownika. Pełny przebieg sensorów i ocena potrzeby przeplanowania odbywają się w stałych odstępach \texttt{think\_interval} (domyślnie $0{,}2\text{ s}$), a ponadto natychmiastowo przy porażce lub ukończeniu bieżącej akcji oraz zmianie rozkazu. Przeplanowanie rejestruje swoją przyczynę w kołowym dzienniku diagnostycznym (\texttt{no\_plan}, \texttt{action\_failed}, \texttt{preconditions\_broken}, \texttt{goal\_unmet}, \texttt{better\_goal}). Dwa detale wykonawcze okazały się kluczowe dla płynności zachowania:
+\begin{enumerate}
+    \item \textbf{Ochrona akcji nieprzerywalnych:} gdy w trakcie zamachu (\texttt{AttackAction} w stanie \texttt{WINDUP}, gdzie \texttt{is\_interruptible()} zwraca \texttt{false}) pojawi się cel o wyższym priorytecie (np. nagłe zagrożenie), żądanie przeplanowania zostaje zapamiętane i zrealizowane w pierwszej klatce po zakończeniu zamachu bez czekania na kolejny pełny interwał myślenia.
+    \item \textbf{Zachowanie ciągłości aktywnego kroku:} jeśli w wyniku przeplanowania nowy plan zaczyna się od tej samej instancji akcji, która aktualnie trwa, agent nie wywołuje sekwencji \texttt{exit()}/\texttt{enter()}, unikając niepotrzebnego resetu ścieżek nawigacji i timerów.
+\end{enumerate}
+
+Ponieważ jednoczesne skanowanie percepcji, wyznaczanie ścieżek i przeszukiwanie grafu A* dla wielu agentów w tej samej klatce fizyki ($60\text{ Hz}$) powodowałoby skoki czasu klatki \cite{millington_ai}, obciążenie zostało rozłożone w czasie na pięciu poziomach:
+\begin{itemize}
+    \item \textbf{Przesunięcie fazowe cykli myślenia (\texttt{GoapAgent.\allowbreak start(offset)}):} poszczególne postacie rozpoczynają odliczanie \texttt{think\_interval} z odmiennymi przesunięciami początkowymi, równomiernie rozkładając wywołania \texttt{GoapPlanner} między kolejnymi klatkami.
+    \item \textbf{Rozproszenie skanów percepcji (\texttt{PerceptionComponent}):} odpytywanie fizyki i promienie LOS wykonywane są co \texttt{scan\_interval} (domyślnie $0{,}15\text{ s}$) z losowym opóźnieniem startowym \texttt{randf() * scan\_interval}.
+    \item \textbf{Okresowe odświeżanie ścieżek:} akcje ruchowe (\texttt{ApproachAction}, \texttt{RetreatAction}, \texttt{WaitAction}, \texttt{MoveToOrderAction}) przebudowują trasy na siatce nawigacyjnej NavMesh (ang. \textit{navigation mesh}) w odstępach \texttt{repath\_interval} zamiast w każdej klatce fizyki.
+    \item \textbf{Buforowanie klatkowe i jednokrotna wycena:} \texttt{RetreatAction} zapisuje wyznaczony punkt odwrotu względem numeru klatki fizyki (\texttt{Engine.\allowbreak get\_physics\_frames()}), dzięki czemu kolejne wywołania \texttt{is\_valid()} i \texttt{get\_cost()} w tym samym cyklu nie powtarzają zapytań do serwera nawigacji. Sam \texttt{GoapPlanner} wycenia akcje jednokrotnie przed pętlą A* i respektuje twarde limity \texttt{max\_nodes} oraz \texttt{max\_depth}.
+    \item \textbf{Tłumienie salw komunikacyjnych (\texttt{CommsComponent}):} globalny czas odnowienia okrzyków wykrycia wroga (\texttt{spotted\_\allowbreak global\_\allowbreak cooldown = 0,35 s}), opóźnienie retransmisji (\texttt{relay\_delay = 0,4 s}) i limit przeskoków (\texttt{max\_hops = 2}) zapobiegają lawinowym seriom zapytań fizycznych podczas nagłego spotkania całych oddziałów.
+\end{itemize}
+
+\section{Tryb deweloperski i wizualizacja diagnostyczna}
+W celu umożliwienia bezpośredniej analizy procesu decyzyjnego wdrożono modularny, warstwowy tryb deweloperski (\texttt{DebugOverlay}, aktywowany klawiszem \texttt{F3}), działający również podczas pauzy taktycznej (\texttt{PROCESS\_MODE\_ALWAYS}). Nakładka automatycznie skanuje katalog \texttt{res://\allowbreak debug/\allowbreak layers/}, rejestruje klasy dziedziczące po \texttt{DebugLayer} i buduje odpowiadające im przełączniki w menu GUI.
+
+Zaimplementowano łącznie 14 niezależnych warstw diagnostycznych, w tym 8 wyspecjalizowanych warstw opartych na \texttt{AgentDebugLayer}: \textit{AI: plan} (bieżący cel, pozostałe kroki z wyróżnieniem aktywnej akcji oraz przyczyna ostatniego przeplanowania), \textit{AI: facts} (kolorowany wektor wszystkich dziewięciu faktów \texttt{WorldState}), \textit{AI: risk} (pasek ryzyka z progami histerezy i wartością szoku), \textit{AI: target}, \textit{AI: threats \& allies}, \textit{AI: patrol}, \textit{AI: orders} oraz interaktywną warstwę \textit{AI: inspect (hover)}, wyświetlającą po najechaniu kursorem na wojownika pełny stan jego tablicy, faktów i historię ostatnich przeplanowań. Pozostałe 6 warstw obrazuje percepcję wzrokową, pamięć, komunikację głosową, ścieżki nawigacji oraz graf ulic. Uzupełnieniem w trakcie testów ręcznych jest pauza taktyczna (\texttt{TacticalPauseController}), pozwalająca zatrzymać czas, wydać dowolny rozkaz (\texttt{Attack}, \texttt{Hold}, \texttt{Escort}) sojusznikom w zasięgu głosu kapitana i natychmiast zaobserwować reakcję planera.
+
+\section{Testowanie automatyczne w środowisku GUT}
+Zgodnie z dobrymi praktykami inżynierii oprogramowania \cite{sommerville_se}, logika systemu została zabezpieczona rozbudowanym zestawem testów automatycznych zbudowanych na podstawie szkieletu GUT \cite{gut_docs}. Architektura projektu konsekwentnie wydziela czyste reguły matematyczne i decyzyjne jako metody statyczne, co pozwoliło na szybkie i deterministyczne testowanie logiki bez konieczności uruchamiania pełnych scen gry.
+
+Zestaw testowy obejmuje \textbf{34 skrypty testowe} (ponad 350 przypadków testowych), podzielone na trzy warstwy:
+\begin{itemize}
+    \item \textbf{Testy rdzenia GOAP (\texttt{tests/\allowbreak core/\allowbreak goap/}):} weryfikacja optymalności wyszukiwania A*, dopuszczalności heurystyki, ochrony przed cyklami, respektowania limitów \texttt{max\_depth}/\allowbreak\texttt{max\_nodes}, wyboru celu z histerezą oraz ścisłego typowania \texttt{WorldState} na abstrakcyjnym przykładzie bez zależności od gry.
+    \item \textbf{Testy warstwy AI (\texttt{tests/\allowbreak game/\allowbreak ai/}):} dedykowane zestawy testów dla \texttt{GoapAgent} (rytm myślenia, powody przeplanowania, nieprzerywalność akcji), sensorów, celów, akcji, hierarchii rozkazów (w tym testy braku telepatii dla niewidocznych celów i krzywych priorytetu zależnych od \texttt{loyalty}), wiedzy patrolowej oraz konfiguracji oddziałów \texttt{BandSetup}.
+    \item \textbf{Testy komponentów i środowiska (\texttt{tests/\allowbreak game/\allowbreak characters/}, \texttt{level/}, \texttt{ui/}):} testy jednostkowe i integracyjne fizyki percepcji, tłumienia komunikacji przez ściany, systemu walki, nawigacji, nakładki \texttt{DebugOverlay} oraz pauzy taktycznej.
+\end{itemize}
+
+W procesie tworzenia i rozbudowy wybranych skryptów testowych w szkielecie GUT autor wspomagał się narzędziami generatywnej sztucznej inteligencji (GenAI). Oświadczam, że treści wygenerowane przy pomocy GenAI poddałem krytycznej analizie i zweryfikowałem -- każdy przypadek testowy został sprawdzony pod kątem poprawności założeń merytorycznych, zgodności ze specyfikacją modułów oraz poprawności wykonania w środowisku docelowym.
 
 \section{Środowisko testowe i pomiary wydajności}
-Ponieważ planowanie przeszukujące graf stanów na dużym zbiorze rodzi ryzyko obciążenia wątku procesora \cite{millington_ai}, przeprowadzono testy wydajności. Pomiary wykonano na sprzętowym stanowisku testowym wyposażonym w system Windows 11, procesor wielordzeniowy (architektura x64, 3.2 GHz) oraz 16 GB pamięci RAM. Wykorzystano silnik kompilacji w edycji Godot 4.2. Pomiary czasu generacji ścieżki badano narzędziem \textit{Godot Engine Profiler}. Zestawienie w tabeli \ref{tab:wyniki_fps} odnosi się do uśrednionego czasu poszukiwań przy 20 powtórzeniach każdego ze scenariuszy testowych.
+Ponieważ planowanie przeszukujące graf stanów dla wielu jednoczesnych agentów stanowi potencjalne wąskie gardło wątku procesora \cite{millington_ai}, zaprojektowano dwuwariantową procedurę testów wydajności. Pomiary planuje się wykonać na stanowisku testowym wyposażonym w system Windows 11, procesor wielordzeniowy (architektura x64, 3,2 GHz) oraz 16 GB pamięci RAM, z wykorzystaniem silnika Godot 4.x i wbudowanego narzędzia \textit{Godot Engine Profiler} (20 powtórzeń dla każdej liczby równoległych agentów).
 
-\begin{table}[h]
+Pierwszy wariant badania obejmuje docelową konfigurację systemu z aktywnym przesunięciem fazowym cykli planowania (\texttt{GoapAgent.\allowbreak start(offset)}), równomiernie rozkładającym wywołania planera między kolejnymi klatkami fizyki. Miejsce na wyniki tego scenariusza przewidziano w tabeli \ref{tab:wyniki_fps}, a ich graficzne zestawienie na rys. \ref{fig:wykres_wydajnosci}.
+
+\begin{table}[!htbp]
     \centering
-    \caption{Pomiary wydajnościowe algorytmu podczas wyznaczania łańcuchów logiki TODO}
+    \caption{Pomiary wydajnościowe algorytmu z przesunięciem czasowym cykli planowania (TODO: uzupełnić wyniki pomiarów)}
     \label{tab:wyniki_fps}
-    \begin{tabular}{|c|c|c|c|c|}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|l|C|C|C|C|}
         \hline
-        \textbf{Zmienna badawcza} & \textbf{Pula wariantów} & \textbf{Liczba celów} & \textbf{Średni czas [ms]} & \textbf{Metryka płynności} \\ \hline
-        1 agent & - & - & - & - \\ \hline
-        5 agentów & - & - & - & - \\ \hline
-        25 agentów & - & - & - & - \\ \hline
-    \end{tabular}
+        \textbf{Liczba agentów} & \textbf{Pula akcji / celów} & \textbf{Średnia liczba węzłów} & \textbf{Średni czas [ms]} & \textbf{Płynność [FPS]} \\ \hline
+        1 agent & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        5 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        12 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        25 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+    \end{tabularx}
 \end{table}
 
-\section{Weryfikacja osiągnięcia założeń projektowych}
-Integralność powstałego oprogramowania zbadano w zestawieniu z macierzą specyfikacji wypracowaną w rozdziale 4.
+\begin{figure}[!htbp]
+    \centering
+    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
+    % \includegraphics[width=0.85\textwidth]{images/wykres_wydajnosci.png}
+    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności z przesunięciem czasowym cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy włączonym rozłożeniu cykli planowania w czasie.}}
+    \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów z przesunięciem czasowym cykli planowania (TODO: wstawić wykres)}
+    \label{fig:wykres_wydajnosci}
+\end{figure}
+\FloatBarrier
 
-TODO
+W celu empirycznego oszacowania skuteczności tej optymalizacji przewidziano analogiczny eksperyment kontrolny przy wyłączonym przesunięciu czasowym cykli planowania (wszystkie agenty inicjowane są z zerowym przesunięciem, przez co ich cykliczne przeplanowania kumulują się w tych samych klatkach fizyki). Zestawienie pomiarów dla wariantu bez przesunięcia przewidziano w tabeli \ref{tab:wyniki_fps_no_offset}, a odpowiadający mu wykres na rys. \ref{fig:wykres_wydajnosci_no_offset}. Bezpośrednie porównanie obu wariantów pozwoli jednoznacznie ocenić wpływ rozłożenia obciążenia w czasie na stabilność klatek oraz szczytowy czas obliczeń AI.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Pomiary wydajnościowe algorytmu bez przesunięcia czasowego cykli planowania (TODO: uzupełnić wyniki pomiarów)}
+    \label{tab:wyniki_fps_no_offset}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|l|C|C|C|C|}
+        \hline
+        \textbf{Liczba agentów} & \textbf{Pula akcji / celów} & \textbf{Średnia liczba węzłów} & \textbf{Średni czas [ms]} & \textbf{Płynność [FPS]} \\ \hline
+        1 agent & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        5 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        12 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        25 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
+    % \includegraphics[width=0.85\textwidth]{images/wykres_wydajnosci_no_offset.png}
+    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności bez przesunięcia czasowego cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy jednoczesnym (synchronicznym) wywoływaniu cykli planowania.}}
+    \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów bez przesunięcia czasowego cykli planowania (TODO: wstawić wykres)}
+    \label{fig:wykres_wydajnosci_no_offset}
+\end{figure}
+\FloatBarrier
+
+\section{Weryfikacja osiągnięcia założeń projektowych}
+Integralność wytworzonego oprogramowania zweryfikowano względem macierzy wymagań funkcjonalnych, niefunkcjonalnych oraz kryteriów akceptacji zdefiniowanych w rozdziale 4. Wyniki weryfikacji zebrano w tabeli \ref{tab:weryfikacja}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Macierz weryfikacji spełnienia wymagań i kryteriów akceptacji}
+    \label{tab:weryfikacja}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|c|c|X|c|}
+        \hline
+        \textbf{Wymaganie} & \textbf{Kryterium} & \textbf{Sposób weryfikacji} & \textbf{Status} \\ \hline
+        WF1 & KA1, KA2 & Zestaw testów jednostkowych \texttt{test\_goap\_planner.gd} i \texttt{test\_goap\_agent.gd} (optymalność, brak ścieżki, limity głębokości i węzłów). & Spełnione \\ \hline
+        WF2 & KA1 & Testy niezależnych akcji (\texttt{tests/\allowbreak game/\allowbreak ai/\allowbreak actions/}) oraz strojenie kosztów w zasobie \texttt{AgentTuning}. & Spełnione \\ \hline
+        WF3, WF4 & KA3 & Testy \texttt{test\_debug\_overlay.gd} oraz weryfikacja manualna 14 warstw diagnostycznych i panelu inspekcji w trakcie działania gry i pauzy taktycznej. & Spełnione \\ \hline
+        WF5 & KA5 & Przygotowanie otwartego repozytorium \cite{mini_fechter_repo} i uzupełnienie dokumentacji Markdown po zakończeniu redakcji pracy. & TODO \\ \hline
+        WN1 & -- & Implementacja całości systemu w języku GDScript w silniku Godot 4.x. & Spełnione \\ \hline
+        WN2 & KA4 & Weryfikacja w scenach testowych oraz zaplanowane formalne pomiary profilujące (tabele \ref{tab:wyniki_fps} i \ref{tab:wyniki_fps_no_offset}). & TODO \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier

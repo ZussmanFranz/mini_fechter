@@ -1,44 +1,181 @@
-\chapter{Badania, podsumowanie i wnioski}
+\chapter{Badania, podsumowanie i wnioski (Matsvei Kasparovich)}
 \label{chap:research_summary}
 
-Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje jakościowe różnice w architekturach sztucznej inteligencji, zawiera skondensowane potwierdzenie zrealizowanych celów, określa wkład badawczy poszczególnych inżynierów oraz nakreśla przyszłe perspektywy oprogramowania.
+Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje jakościowe różnice w architekturach sztucznej inteligencji, analizuje kluczowe trudności inżynierskie napotkane podczas pracy z GOAP (w szczególności problem globalnego strojenia wag), przedstawia metodykę badań symulacyjnych wpływu parametrów agentów na wyniki starć zespołowych, podsumowuje zrealizowany wkład inżynierski oraz nakreśla dalsze kierunki rozwoju oprogramowania.
 
 \section{Wyniki analiz porównawczych wybranych algorytmów AI}
-Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowiska demonstracyjnego praktyczna ewaluacja logiki maszyny A* doprowadziły zespół realizujący do konfrontacji ograniczeń metod GOAP, BT oraz maszyn stanów FSM \cite{buckland_ai, colledanchise_bt, orkin_goap}. Tabela \ref{tab:porownanie_alg} stanowi podsumowanie porównania o charakterze jakościowym.
+Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowiska demonstracyjnego praktyczna ewaluacja logiki planera A* doprowadziły zespół realizujący do konfrontacji ograniczeń metod GOAP, BT oraz maszyn stanów FSM \cite{buckland_ai, colledanchise_bt, orkin_goap}. Tabela \ref{tab:porownanie_alg} stanowi podsumowanie porównania o charakterze jakościowym.
 
-\begin{table}[h]
+\begin{table}[!htbp]
     \centering
     \caption{Zestawienie porównawcze wariantów zastosowanych architektur sztucznej inteligencji}
     \label{tab:porownanie_alg}
-    \begin{tabular}{|p{3cm}|p{4cm}|p{4cm}|p{4cm}|}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|p{2.9cm}|X|X|X|}
         \hline
         \textbf{Cecha analityczna} & \textbf{FSM (Maszyny stanów)} & \textbf{BT (Drzewa zachowań)} & \textbf{GOAP} \\ \hline
         \textit{Skalowalność i utrzymanie kodu} & Niska. Dodanie nowego zachowania generuje problem tzw. eksplozji kombinatorycznej węzłów na wykresie. & Średnia. Podejście wysoce modularne w edycji, aczkolwiek nadal wymaga ułożenia struktury drzewiastej odgórnie. & Bardzo wysoka. Zmiana parametrów „efektów” pojedynczej nowej akcji pozwala na błyskawiczne i bezpieczne wyliczenie ścieżki w tle. \\ \hline
         \textit{Elastyczność podejmowania decyzji} & Konwencjonalna i ściśle liniowa. Oparta na przewidywalności. & Wyższa, zdolna do radzenia sobie z drobnymi przeszkodami w drodze do zaprogramowanego liścia. & Wysoce adaptacyjna w niespodziewanym środowisku poprzez heurystykę i układanie łańcucha operacyjnego na żywo. \\ \hline
         \textit{Zapotrzebowanie sprzętowe procesora} & Bardzo niskie z uwagi na znikomą wielkość grafu stanów do sprawdzenia. & Niskie narzuty pamięciowe. & Znacznie wyższe z uwagi na iteracyjność analizy wielu węzłów A* podczas ustalania dystansu grafu. \\ \hline
-    \end{tabular}
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+Praktyczne doświadczenia z implementacji w \texttt{mini\_fechter} potwierdzają powyższe zestawienie. Tam, gdzie kluczowa jest pełna deterministyczność zachowań (np. prosta gra zręcznościowa), optymalnym wyjściem pozostaje wdrożenie maszyn stanów. Natomiast w środowiskach wymagających reagowania na zmienne priorytety (walka, przeżycie, rozkazy, koordynacja), GOAP istotnie upraszcza rozwój kodu: programista skupia się na lokalnej semantyce pojedynczych akcji i wag celów, a mechanizm planowania sam łączy je w spójne ciągi działań.
+
+\section{Trudności praktyczne i problem balansowania wag w GOAP}
+Choć sama implementacja rdzenia przeszukującego A* jest stosunkowo zwięzła i przejrzysta, praktyczna budowa złożonego agenta taktycznego ujawniła kilka fundamentalnych wyzwań charakterystycznych dla architektury GOAP. Najważniejsze z nich nie wynikają ze złożoności obliczeniowej, lecz z matematycznej natury podejmowania decyzji przez porównywanie wartości liczbowych.
+
+\subsection{Względność i globalne sprzężenie wag (problem strojenia systemu)}
+W systemach sterowanych priorytetami celów oraz dynamicznymi kosztami akcji żadna pojedyncza waga nie posiada bezwzględnego znaczenia -- o wyborze zachowania decydują wyłącznie \textbf{relacje nierówności pomiędzy wszystkimi aktywnymi wagami jednocześnie}. Dla zbioru aktywnych celów $\Gamma$ wybór celu $g_i$ nad $g_j$ w stanie $s$ wymaga spełnienia warunku:
+\begin{equation}
+    P(g_i, s) + \beta \cdot \mathbb{I}[g_i = g_{\text{curr}}] > P(g_j, s) + \beta \cdot \mathbb{I}[g_j = g_{\text{curr}}],
+    \label{eq:goal_competition}
+\end{equation}
+natomiast wybór planu $\pi_1$ zamiast alternatywnego planu $\pi_2$ realizującego ten sam cel zależy od nierówności sumarycznych kosztów $\sum_{a \in \pi_1} c(a, s) < \sum_{a \in \pi_2} c(a, s)$.
+
+Powoduje to, że strojenie parametrów stanowi sprzężony, wielowymiarowy problem optymalizacyjny, wymagający jednoczesnej oceny całego systemu. Zmiana jednej wagi w celu poprawy pojedynczego scenariusza przesuwa granice decyzyjne w innych, pozornie niezwiązanych sytuacjach. Zjawisko to wystąpiło wprost w trakcie prac nad projektem: wzmocnienie priorytetu powrotu do lidera w \texttt{EscortOrderGoal} (aby eskorta nie porzucała szyku w pogoni za dalekim wrogiem) nieintencjonalnie sprawiło, że łączna waga rozkazu przekroczyła dotychczasowy pułap premii samoobrony w \texttt{KillGoal} (\texttt{kill\_self\_defense\_bonus}), przez co wojownik mógł ignorować przeciwnika atakującego go w bezpośrednim zwarciu. Wykrycie tej regresji umożliwił dopiero dedykowany test jednostkowy w GUT, potwierdzając, że w GOAP ręczne strojenie „na wyczucie” bez testów niezmienników nierówności szybko prowadzi do degradacji zachowań.
+
+\subsection{Atraktory graniczne i oscylacje decyzyjne}
+Drugą istotną trudnością są oscylacje powstające na styku dwóch funkcji priorytetu o przeciwnym znaku pochodnej względem odległości $d$. Jeżeli priorytet wycofania (\texttt{SurviveGoal}) maleje wraz z oddalaniem się od wroga, podczas gdy priorytet ataku (\texttt{KillGoal}) pozostaje stały, to dla dowolnej konfiguracji istnieje graniczna odległość równowagi $d^*$: przy $d \le d^*$ agent cofa się, a po przekroczeniu $d > d^*$ natychmiast odwraca się i podchodzi z powrotem. W praktyce zaobserwowano dwa takie zjawiska:
+\begin{itemize}
+    \item \textbf{Pętla „tańca” dwóch ciężko rannych wojowników:} w pojedynku 1 na 1 dwóch postaci o krytycznie niskim zdrowiu bezwzględna ocena ran powodowała nieskończone naprzemienne wycofywanie się i ponowne podchodzenie na granicy \texttt{threat\_range}. Rozwiązaniem nie było wprowadzenie sztucznych opóźnień czasowych (które jedynie spowolniłyby oscylację), lecz zmiana samej funkcji oceny: wprowadzenie względnej kruchości przeciwnika w \texttt{DangerSensor} oraz premii dobicia (\texttt{kill\_finisher\_bonus}) i ostrożności dystansowej w \texttt{KillGoal}.
+    \item \textbf{Drgania na granicach celów, rozkazów i zagrożenia:} wyeliminowano je systemowo poprzez wprowadzenie histerezy na każdym poziomie decyzyjnym -- premii bieżącego celu (\texttt{current\_goal\_bonus}) w \texttt{GoapPlanner}, marginesu zmiany celu (\texttt{target\_switch\_margin}) w \texttt{TargetSensor}, dwuprogowego wejścia/wyjścia dla \texttt{IN\_DANGER}, osobnego promienia zatrzymania (\texttt{stop\_radius < radius}) w rozkazach oraz histerezy powrotu na stanowisko.
+\end{itemize}
+
+\subsection{Zatory fizyczne, paty i złożoność diagnostyki}
+W przeciwieństwie do FSM czy BT, gdzie przejścia między stanami są jawnie zapisane w kodzie, planowanie w GOAP generuje zachowania emergentne w czasie rzeczywistym. Utrudnia to analizę przyczyn nieoczekiwanych decyzji (np. dlaczego agent wybrał bezczynność lub porzucił walkę) oraz ujawnia przypadki brzegowe na styku planowania symbolicznego i fizyki 2D: wzajemny pat dwóch broniących się gardą postaci (rozwiązany przez \texttt{guard\_timeout\_cooldown}), wzajemne blokowanie się sojuszników próbujących dotrzeć do tego samego punktu rozkazu (rozwiązane przez ustępowanie na obrzeżu \texttt{order\_crowd\_margin}) czy klinowanie na przeszkodach (rozwiązane przez wspólną detekcję zatoru w \texttt{NavigationComponent}). Doświadczenia te pokazują, że przy wdrożeniu GOAP inwestycja w narzędzia inspekcji (warstwowy \texttt{DebugOverlay} z dziennikiem powodów przeplanowania) nie jest opcjonalnym dodatkiem, lecz warunkiem sprawnego rozwoju systemu.
+
+\section{Badania symulacyjne wpływu parametrów agentów GOAP}
+W celu ilościowego zbadania, jak modyfikacja parametrów charakterologicznych agentów w ramach tej samej, niezmienionej puli akcji i celów wpływa na wyłaniające się zachowania grupowe, zaplanowano trzy eksperymenty symulacyjne w konfiguracji starć zespołowych $6 \times 6$. Symulacje uruchamiane są automatycznie w trybie bezgłowym (bez renderowania grafiki) w szkielecie GUT, z wykorzystaniem zasobów konfiguracyjnych \texttt{BandConfig} oraz modułu \texttt{BandSetup}. Pierwsze dwa scenariusze zakładają przeprowadzenie serii po \textbf{100 niezależnych bitew}, natomiast trzeci obejmuje analizę wrażliwości w 21 krokach po 5 bitew (łącznie \textbf{105 symulacji}) przy identycznych parametrach fizycznych i bojowych (zdrowie, obrażenia, prędkość ruchu, wytrzymałość), różnicując wyłącznie badane współczynniki decyzyjne GOAP.
+
+\subsection{Eksperyment 1: banda odważna przeciwko bandzie tchórzliwej (6 na 6)}
+Celem pierwszego badania jest weryfikacja wpływu równowagi między celami \texttt{KillGoal} i \texttt{SurviveGoal} (sterowanej parametrami \texttt{fear} oraz \texttt{aggression} w \texttt{CharacterStats}) na przebieg i skuteczność walki oddziałowej. Banda odważna charakteryzuje się niskim współczynnikiem strachu i większą skłonnością do wywierania presji na gardę przeciwnika, natomiast banda tchórzliwa szybciej wchodzi w stan zagrożenia i częściej wybiera akcje \texttt{RetreatAction} oraz \texttt{GuardAction}. Zbiorcze miejsce na wyniki 100 starć przedstawiono w tabeli \ref{tab:exp_bravery}, a ich porównanie graficzne zostanie zaprezentowane na rys. \ref{fig:exp_bravery}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Wyniki symulacji 100 starć 6 na 6: banda odważna przeciwko bandzie tchórzliwej (TODO: uzupełnić wyniki)}
+    \label{tab:exp_bravery}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|X|c|c|}
+        \hline
+        \textbf{Metryka badawcza (100 bitew)} & \textbf{Banda odważna} & \textbf{Banda tchórzliwa} \\ \hline
+        Liczba zwycięstw [\%] & TODO & TODO \\ \hline
+        Średnia liczba ocalałych w wygranych starciach & TODO & TODO \\ \hline
+        Średni czas trwania starcia [s] & \multicolumn{2}{c|}{TODO} \\ \hline
+        Liczba nierozstrzygniętych starć (limit czasu) & \multicolumn{2}{c|}{TODO} \\ \hline
+        Udział planów \texttt{Survive} (odwrót / garda) [\%] & TODO & TODO \\ \hline
+    \end{tabularx}
 \end{table}
 
-Testy analityczne wykazują jednoznacznie, że tam, gdzie kluczowa jest precyzja zachowań (np. w prostej grze zręcznościowej), optymalnym wyjściem pozostaje wdrożenie maszyn stanów. Jednakże w środowiskach złożonych produkcyjnie (gry symulacyjne lub z gatunku przetrwania), GOAP stanowi o wiele potężniejsze i relatywnie bezpieczniejsze narzędzie dla programisty. Uwalnia on czas poświęcony na łączenie elementów. Oprogramowanie natychmiast odrzuci w cyklu niepoprawne włączenie elementu do bazy (nie dopuszczając do jego aktywacji).
+\begin{figure}[!htbp]
+    \centering
+    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
+    % \includegraphics[width=0.85\textwidth]{images/exp_bravery.png}
+    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wyników eksperymentu 1]}\\[0.3cm]\small Porównanie odsetka zwycięstw, średniej liczby ocalałych oraz udziału planów \texttt{Survive} dla bandy odważnej i tchórzliwej (100 bitew 6 na 6).}}
+    \caption{Porównanie wyników 100 symulowanych starć 6 na 6: banda odważna przeciwko bandzie tchórzliwej (TODO: wstawić wykres)}
+    \label{fig:exp_bravery}
+\end{figure}
+\FloatBarrier
+
+\subsection{Eksperyment 2: banda lojalna przeciwko bandzie nieposłusznej (6 na 6)}
+Celem drugiego eksperymentu jest ocena wpływu parametru lojalności (\texttt{loyalty}), skalującego priorytety celów rozkazowych (\texttt{EscortOrderGoal}, \texttt{HoldOrderGoal}, \texttt{AttackOrderGoal}) oraz priorytet celów zagrażających ochranianemu dowódcy w \texttt{TargetSensor}. Obie strony startują podzielone przez \texttt{BandSetup} na spójne sekcje taktyczne z przydzielonym rozkazem eskorty lidera (\texttt{EscortOrder}). Banda lojalna (wysoka wartość \texttt{loyalty}) utrzymuje zwarty szyk i koncentruje siły na zagrożeniach dla lidera, podczas gdy banda nieposłuszna (niska wartość \texttt{loyalty}) łatwiej rozprasza się w pogoni za indywidualnymi celami. Miejsce na wyniki 100 symulacji zawarto w tabeli \ref{tab:exp_loyalty}, a ich wizualizację przewidziano na rys. \ref{fig:exp_loyalty}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Wyniki symulacji 100 starć 6 na 6: banda lojalna przeciwko bandzie nieposłusznej (TODO: uzupełnić wyniki)}
+    \label{tab:exp_loyalty}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|X|c|c|}
+        \hline
+        \textbf{Metryka badawcza (100 bitew)} & \textbf{Banda lojalna} & \textbf{Banda nieposłuszna} \\ \hline
+        Liczba zwycięstw [\%] & TODO & TODO \\ \hline
+        Średnia liczba ocalałych w wygranych starciach & TODO & TODO \\ \hline
+        Średni czas trwania starcia [s] & \multicolumn{2}{c|}{TODO} \\ \hline
+        Przeżywalność liderów sekcji [\%] & TODO & TODO \\ \hline
+        Średnia odległość eskorty od lidera [px] & TODO & TODO \\ \hline
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
+    % \includegraphics[width=0.85\textwidth]{images/exp_loyalty.png}
+    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wyników eksperymentu 2]}\\[0.3cm]\small Porównanie odsetka zwycięstw, przeżywalności liderów sekcji oraz spójności formacji (średnia odległość eskorty) dla bandy lojalnej i nieposłusznej (100 bitew 6 na 6).}}
+    \caption{Porównanie wyników 100 symulowanych starć 6 na 6: banda lojalna przeciwko bandzie nieposłusznej (TODO: wstawić wykres)}
+    \label{fig:exp_loyalty}
+\end{figure}
+\FloatBarrier
+
+\subsection{Eksperyment 3: analiza wrażliwości parametrów agresji i strachu (6 na 6)}
+Trzeci eksperyment stanowi ilościową analizę wrażliwości systemu GOAP na ciągłe przesuwanie relacji wag pomiędzy celami \texttt{KillGoal} i \texttt{SurviveGoal} (por. sekcja 7.2.1). Banda kontrolna (bazowa) walczy przez cały eksperyment ze stałym, domyślnym profilem parametrów ($\text{aggression} = 1{,}00$, $\text{fear} = 1{,}00$). Druga banda (dynamiczna) zmienia swój profil w \textbf{21 równoodległych krokach} $k \in \{0, 1, \dots, 20\}$:
+\begin{equation}
+    \text{aggression}_k = 1{,}00 + 0{,}04\,k, \qquad \text{fear}_k = 1{,}00 - 0{,}04\,k,
+    \label{eq:exp_sweep}
+\end{equation}
+od symetrycznego punktu odniesienia $(1{,}00;\; 1{,}00)$ aż do skrajnie agresywnego profilu $(1{,}80;\; 0{,}20)$. Dla każdego kroku przeprowadzanych jest \textbf{5 niezależnych starć} (łącznie 105 bitew).
+
+Oprócz odsetka zwycięstw bandy dynamicznej (który przy 5 starciach na krok podlega dyskretyzacji co 20\% i wymaga wygładzenia linią trendu na wykresie), rejestrowane są ciągłe wskaźniki uśredniane po wszystkich wojownikach: procent strat (poległych członków) obu band, procent pozostałego sumarycznego zdrowia (HP) względem puli początkowej każdej z band, udział czasu spędzanego przez bandę dynamiczną w realizacji celu \texttt{Survive} (\texttt{Retreat} oraz \texttt{Guard}) oraz średni czas trwania starcia. Pozwala to uchwycić nie tylko moment zaniku zachowań obronnych, lecz także ewentualne optimum, powyżej którego nadmierna brawura przestaje przynosić korzyść. Zestawienie pięciu wybranych punktów kontrolnych przewidziano w tabeli \ref{tab:exp_sensitivity}, natomiast pełny przebieg wszystkich 21 kroków na dwupanelowym wykresie (rys. \ref{fig:exp_sensitivity}).
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Wybrane punkty kontrolne analizy wrażliwości (21 kroków po 5 starć 6 na 6): banda dynamiczna przeciwko kontrolnej (TODO: uzupełnić wyniki)}
+    \label{tab:exp_sensitivity}
+    \footnotesize\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|c|C|C|C|C|C|}
+        \hline
+        \textbf{Profil (\texttt{aggr. / fear})} & \textbf{Zwycięstwa dyn. [\%]} & \textbf{Straty dyn. / baz. [\%]} & \textbf{Pozostałe HP dyn. / baz. [\%]} & \textbf{Czas w \texttt{Survive} (dyn.) [\%]} & \textbf{Śr. czas starcia [s]} \\ \hline
+        \texttt{1,00 / 1,00} & TODO & TODO & TODO & TODO & TODO \\ \hline
+        \texttt{1,20 / 0,80} & TODO & TODO & TODO & TODO & TODO \\ \hline
+        \texttt{1,40 / 0,60} & TODO & TODO & TODO & TODO & TODO \\ \hline
+        \texttt{1,60 / 0,40} & TODO & TODO & TODO & TODO & TODO \\ \hline
+        \texttt{1,80 / 0,20} & TODO & TODO & TODO & TODO & TODO \\ \hline
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
+    % \includegraphics[width=0.90\textwidth]{images/exp_sensitivity.png}
+    \fbox{\parbox[c][6.0cm][c]{0.88\textwidth}{\centering\textbf{[TODO: Wstawić dwupanelowy wykres wyników eksperymentu 3]}\\[0.3cm]\small Panel górny: odsetek zwycięstw bandy dynamicznej (z linią trendu), procent strat oraz procent pozostałego HP obu band w 21 krokach od $(1{,}00;\; 1{,}00)$ do $(1{,}80;\; 0{,}20)$.\\[0.15cm]Panel dolny: udział czasu w celu \texttt{Survive} oraz średni czas trwania starcia [s].}}
+    \caption{Analiza wrażliwości parametrów \texttt{aggression} i \texttt{fear} w 21 krokach (5 bitew 6 na 6 na krok): banda dynamiczna przeciwko kontrolnej (TODO: wstawić wykres)}
+    \label{fig:exp_sensitivity}
+\end{figure}
+\FloatBarrier
 
 \section{Podsumowanie realizacji wkładu inżynierskiego}
-Proces badawczo-rozwojowy został zrealizowany zgodnie ze zdefiniowanym założeniami we wstępie pracy. Efektem inżynieryjnym jest dostarczony prototyp deweloperski umożliwiający twórcom testowanie wariacji logiki dla narzędzia Godot Engine. Dodana interaktywna dokumentacja instruktażowa tworzy pożądaną lukę w otwartych repozytoriach naukowych udostępnianych dla tego środowiska.
+Proces badawczo-rozwojowy został zrealizowany zgodnie z założeniami sformułowanymi we wstępie pracy. Efektem inżynieryjnym jest odizolowany, w pełni przetestowany moduł GOAP w języku GDScript zintegrowany z prototypem gry taktycznej 2D oraz warstwowym trybem deweloperskim dla silnika Godot Engine. Opracowane rozwiązanie wypełnia istniejącą lukę w otwartych repozytoriach edukacyjnych dla niezależnych twórców gier.
+
+Kod źródłowy projektu dostępny jest w repozytorium GitHub \cite{mini_fechter_repo} pod adresem \url{https://github.com/ZussmanFranz/mini_fechter}. Materiał wideo prezentujący działanie systemu GOAP, warstwowego trybu deweloperskiego oraz pauzy taktycznej w czasie rzeczywistym zostanie udostępniony w serwisie YouTube pod adresem: \textbf{[TODO: Wstawić link do filmu demonstracyjnego na YouTube]}.
 
 Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli \ref{tab:wklad_deweloperow} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
 
-\begin{table}[h]
+\begin{table}[!htbp]
     \centering
     \caption{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
     \label{tab:wklad_deweloperow}
-    \begin{tabular}{|p{3.5cm}|p{8.5cm}|c|}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|p{3.8cm}|X|c|}
         \hline
         \textbf{Osoba wykonująca} & \textbf{Obszary wyizolowanego zaangażowania systemowego} & \textbf{Udział} \\ \hline
         \textit{Yauheni Pyryeu (kierownik projektu)} & TODO & -\% \\ \hline
         \textit{Matsvei Kasparovich} & TODO & -\% \\ \hline
-    \end{tabular}
+    \end{tabularx}
 \end{table}
+\FloatBarrier
 
-W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej, autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI. Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy.
+W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI (ang. \textit{generative artificial intelligence}). Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy. Autorzy oświadczają, że treści wygenerowane przy pomocy GenAI zostały zweryfikowane i poddane krytycznej analizie.
 
-\section{Kierunki dalszego ewolucyjnego rozwoju oprogramowania}
-Prototyp w aktualnej budowie nie wyczerpuje możliwości badawczych opisywanego pola nauki. Dalszy rozwój systemu z powodzeniem mógłby objąć jednoczesną obsługę na ekranie wielu zintegrowanych agentów, uwzględniając mechanizmy kooperacji lub świadomego konfliktu priorytetów pomiędzy niezależnymi jednostkami (np. walka o zasób świata przed zebraniem przez drugiego agenta). Kolejnym interesującym i zaawansowanym kierunkiem rozbudowy silnika testowego byłaby natywna integracja procedur planera GOAP z obiektowymi siatkami nawigacyjnymi generowanymi w przestrzeni wirtualnej 3D przez silnik fizyki zwanej NavMesh.
+\section{Kierunki dalszego rozwoju oprogramowania}
+Zgodnie z przyjętym zakresem pracy, aplikacja demonstracyjna została zrealizowana w sposób wysoce minimalistyczny -- jej oprawa wizualna opiera się na prostych prymitywach geometrycznych i podstawowych efektach, a mechanika rozgrywki ogranicza się do walki wręcz w środowisku 2D. Taki minimalizm był decyzją świadomą, pozwalającą skupić nakład pracy na jakości i przejrzystości modułu GOAP.
+
+Dzięki rygorystycznej modularności i czystemu rozdzieleniu odpowiedzialności pomiędzy rdzeniem planera, warstwą sensorów/akcji, komponentami postaci oraz warstwą wizualną, dalszy rozwój projektu może przebiegać sprawnie i bez ryzyka regresji w dwóch niezależnych kierunkach:
+\begin{itemize}
+    \item \textbf{Rozwój estetyczny i produkcyjny:} zastąpienie minimalistycznych reprezentacji postaci pełnymi zasobami graficznymi 2D (lub modelami 3D), animacjami szkieletowymi, udźwiękowieniem oraz rozbudowanym interfejsem użytkownika wymaga modyfikacji wyłącznie warstwy prezentacji (\texttt{visuals/}, \texttt{ui/}), bez jakiejkolwiek ingerencji w kod planera, sensorów czy akcji GOAP.
+    \item \textbf{Rozwój architektoniczny i algorytmiczny:} dodanie nowych mechanik (np. broni dystansowej, obiektów interaktywnych, leczenia rannych sojuszników, taktycznego okrążania lub zastawiania zasadzek) sprowadza się w architekturze GOAP do zdefiniowania nowych, izolowanych klas akcji i faktów w \texttt{Facts}, bez przebudowy istniejących zachowań. Kolejnym naturalnym krokiem mogłoby być przeniesienie samego wyszukiwania A* do rozszerzenia GDExtension (C++/Rust) dla scen o setkach jednoczesnych agentów oraz integracja rdzenia \texttt{core/\allowbreak goap/} ze środowiskiem 3D i trójwymiarowymi siatkami nawigacyjnymi NavMesh.
+\end{itemize}
