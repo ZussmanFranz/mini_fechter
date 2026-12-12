@@ -1,4 +1,4 @@
-"""Generate the five print figures from complete, measured runs.
+"""Generate the seven print figures from complete, measured runs.
 
 From the repository root: python3 -B documentation/experiments/plot_results.py
 """
@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 import cairo
 
-from measurements import AGENTS, PERFORMANCE, read_battles, read_performance, write_summary
+from measurements import AGENTS, PERFORMANCE, read_battles, read_cpu, read_performance, write_summary
 
 WIDTH = 150 * 72 / 25.4  # 150 mm, i.e. the thesis text width, in PDF points
 PNG_WIDTH = 2400
@@ -193,6 +193,8 @@ def comparison(data):
             value = data[f"{metric}_{side}"]
             cy = y + dy
             unit = "%" if metric.endswith("_pct") else ""
+            if metric == "mean_alive_on_win" and value is not None:
+                unit = f" (n={data['wins_' + side]})"
             fig.text(WIDTH - 4, cy, number(value, digits) + unit, 9.4, color, True, "right")
             if value is None:
                 continue
@@ -263,7 +265,7 @@ def sensitivity(summary):
         for k in range(0, 21, 5):
             fig.text(xs[k], y, number(data[k][key], 2), 8.7, align="center")
     fig.line(4, 434, WIDTH - 4, 434)
-    fig.text(4, 444, "Zwycięstwa: punkty oznaczają wynik kroku, linia to średnia ruchoma z 3 kroków (k = 1–19).",
+    fig.text(4, 444, "Zwycięstwa bandy dynamicznej: punkty to wyniki kroków, linia to średnia ruchoma z 3 kroków (k = 1–19).",
              8.25, MUTED)
     return fig
 
@@ -309,6 +311,108 @@ def performance(series, offset):
     return fig
 
 
+def variance_figure(summary):
+    data = [summary["sensitivity", k] for k in range(21)]
+    fig = Figure("Wyniki i wariancje dla bandy dynamicznej", "21 kroków po 5 starć", 311)
+    # The indicator's variance is in 0/1 units, not in squared percentage points.
+    panels = [
+        ("Zwycięstwa [%]", "win_pct_a", 100, 5),
+        ("Wariancja wskaźnika wygranej (0/1)", "win_indicator_var_a", 0.3, 3),
+        ("Średni czas do zwycięstwa [s]", "mean_win_s_a", 60, 3),
+        ("Wariancja czasu do zwycięstwa [s²]", "win_time_var_s2_a", None, 2),
+        ("Średnia liczba poległych", "mean_losses_a", 6, 3),
+        ("Wariancja liczby poległych", "losses_var_a", None, 2)]
+    for index, (title, key, upper, parts) in enumerate(panels):
+        row, col = divmod(index, 2)
+        top = (48, 123, 198)[row]
+        xs = [(32, 247)[col] + k * 8.5 for k in range(21)]
+        values = [d[key] for d in data]
+        if upper is None:
+            upper = ceiling(max((v for v in values if v is not None), default=0))
+        color = INK if col else BLUE
+        fig.text(xs[10], top - 13, title, 8.9, color, bold=True, align="center")
+        y = fig.axis((), top, 48, upper, xs[::5], parts=parts)
+        previous = None
+        for x, value in zip(xs, values):
+            if value is None:
+                previous = None  # Do not bridge a step with an undefined statistic.
+                continue
+            point = (x, y(value))
+            if previous:
+                fig.path([previous, point], color, 1, dashed=bool(col))
+            previous = point
+        for x, value in zip(xs, values):
+            if value is not None:
+                fig.marker(x, y(value), color, 2.1 if col else 2.0, diamond=bool(col))
+        if row == 2:
+            fig.text(xs[0] - 8, 258, "Krok", 8.3, MUTED, align="right")
+            for k in range(0, 21, 5):
+                fig.text(xs[k], 258, str(k), 8.5, align="center")
+    fig.line(4, 269, WIDTH - 4, 269)
+    fig.text(4, 279, "Wskaźnik wygranej: 1 za zwycięstwo, 0 za każdy inny wynik. Straty obejmują wszystkie starcia.",
+             8.25, MUTED)
+    counts = [d["wins_a"] for d in data]
+    if min(counts) >= 2:
+        n = str(min(counts)) if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
+        note = f"Czas dotyczy tylko wygranych (n = {n} na krok). Dla wskaźnika wygranej i liczby poległych n = 5."
+        caveat = "Wariancje z próby mają dzielnik n − 1. Przy niewielu obserwacjach oszacowania są mało precyzyjne."
+    else:
+        note = "Czas dotyczy tylko wygranych. Bez zwycięstw nie ma średniej, a przy mniej niż dwóch nie ma"
+        caveat = "wariancji czasu. Wariancje z próby mają dzielnik n − 1. Brak punktu nie oznacza zera."
+    fig.text(4, 291, note, 8.25, MUTED)
+    fig.text(4, 303, caveat, 8.25, MUTED)
+    return fig
+
+
+def cpu_profile(ticks, windows):
+    """Wall time on x. Vertical strokes are individual ticks, steps are process windows."""
+    fig = Figure("Obciążenie procesora w czasie", "Próba 1   |   130 taktów fizyki", 401)
+    duration = math.ceil(max(group[-1]["window_end_ms"] for group in windows.values()) / 100) / 10
+    process_max = ceiling(max(w["process_cpu_pct"] for group in windows.values() for w in group))
+    for agents, top, label in ((5, 51, "A    5 agentów"), (25, 222, "B    25 agentów")):
+        max_ms = ceiling(max(t["planning_cpu_ms"] for offset in (0, 1)
+                             for t in ticks[offset, agents]))
+        fig.text(4, top - 16, label, 9.5, bold=True)
+        for offset, start, color, heading in ((1, 84, BLUE, "Z przesunięciem"),
+                                               (0, 267, RUST, "Bez przesunięcia")):
+            key = offset, agents
+            end = start + 150
+            mid = (start + end) / 2
+            fig.text(mid, top - 16, heading, 9.3, color, bold=True, align="center")
+
+            def x(ms):
+                return start + (end - start) * ms / (1000 * duration)
+
+            labels = list(range(0, int(duration * 1000) + 1, 500))
+            grid = sorted(set([x(ms) for ms in labels] + [end]))
+            y = fig.axis(("CPU planera", "[ms / takt]") if offset else (), top, 47, max_ms, grid)
+            for t in ticks[key]:
+                if t["planning_cpu_ms"]:
+                    tx = x(t["time_ms"])
+                    fig.line(tx, y(0), tx, y(t["planning_cpu_ms"]), color, 0.93)
+            peak = max(t["planning_cpu_ms"] for t in ticks[key])
+            fig.text(mid, top + 57, "Maksimum: " + number(peak, 3) + " ms",
+                     8.4, color, bold=True, align="center")
+            y = fig.axis(("CPU procesu", "[%]") if offset else (), top + 69, 50, process_max, grid,
+                         parts=min(5, max(2, math.ceil(process_max / 50))))
+            steps = []
+            for window in windows[key]:
+                level = y(window["process_cpu_pct"])
+                steps.extend([(x(window["window_start_ms"]), level),
+                              (x(window["window_end_ms"]), level)])
+            fig.path(steps, color, 1.2)
+            for ms in labels:
+                fig.text(x(ms), top + 131, number(ms / 1000), 8.3, MUTED, align="center")
+    fig.line(4, 194, WIDTH - 4, 194)
+    fig.text(WIDTH / 2, 367, "Czas od początku pomiaru [s]", 9.2, bold=True, align="center")
+    fig.line(4, 375, WIDTH - 4, 375)
+    fig.text(4, 383, "Kreski: łączny czas CPU planera w takcie. Linia schodkowa: obciążenie całego procesu gry",
+             8.3, MUTED)
+    fig.text(4, 394, "w oknach co najmniej 50 ms, łącznie z renderowaniem. 100% oznacza jeden procesor logiczny.",
+             8.3, MUTED)
+    return fig
+
+
 def generate(source, destination, only=None, check=False):
     """Check all requested inputs and render to staging before replacing any output."""
     if not check:
@@ -321,8 +425,10 @@ def generate(source, destination, only=None, check=False):
             for case in ("bravery", "loyalty"):
                 comparison(summary[case, 0]).save(stage, "exp_" + case)
             sensitivity(summary).save(stage, "exp_sensitivity")
+            variance_figure(summary).save(stage, "exp_variance")
         if only != "battles":
             series = read_performance(source / "performance.csv")
+            cpu_profile(*read_cpu(source)).save(stage, "profil_cpu")
             for offset, suffix in ((1, ""), (0, "_no_offset")):
                 performance(series, offset).save(stage, "wykres_wydajnosci" + suffix)
         stale = []
