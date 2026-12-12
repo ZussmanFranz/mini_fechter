@@ -10,13 +10,15 @@ Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowisk
     \centering
     \caption{Zestawienie porównawcze wariantów zastosowanych architektur sztucznej inteligencji}
     \label{tab:porownanie_alg}
-    \begin{tabular}{|p{3cm}|p{4cm}|p{4cm}|p{4cm}|}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|p{2.9cm}|X|X|X|}
         \hline
         \textbf{Cecha analityczna} & \textbf{FSM (Maszyny stanów)} & \textbf{BT (Drzewa zachowań)} & \textbf{GOAP} \\ \hline
         \textit{Skalowalność i utrzymanie kodu} & Niska. Dodanie nowego zachowania generuje problem tzw. eksplozji kombinatorycznej węzłów na wykresie. & Średnia. Podejście wysoce modularne w edycji, aczkolwiek nadal wymaga ułożenia struktury drzewiastej odgórnie. & Bardzo wysoka. Zmiana parametrów „efektów” pojedynczej nowej akcji pozwala na błyskawiczne i bezpieczne wyliczenie ścieżki w tle. \\ \hline
         \textit{Elastyczność podejmowania decyzji} & Konwencjonalna i ściśle liniowa. Oparta na przewidywalności. & Wyższa, zdolna do radzenia sobie z drobnymi przeszkodami w drodze do zaprogramowanego liścia. & Wysoce adaptacyjna w niespodziewanym środowisku poprzez heurystykę i układanie łańcucha operacyjnego na żywo. \\ \hline
         \textit{Zapotrzebowanie sprzętowe procesora} & Bardzo niskie z uwagi na znikomą wielkość grafu stanów do sprawdzenia. & Niskie narzuty pamięciowe. & Znacznie wyższe z uwagi na iteracyjność analizy wielu węzłów A* podczas ustalania dystansu grafu. \\ \hline
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 \FloatBarrier
 
@@ -33,17 +35,17 @@ W systemach sterowanych priorytetami celów oraz dynamicznymi kosztami akcji ża
 \end{equation}
 natomiast wybór planu $\pi_1$ zamiast alternatywnego planu $\pi_2$ realizującego ten sam cel zależy od nierówności sumarycznych kosztów $\sum_{a \in \pi_1} c(a, s) < \sum_{a \in \pi_2} c(a, s)$.
 
-Powoduje to, że strojenie parametrów stanowi sprzężony, wielowymiarowy problem optymalizacyjny, wymagający jednoczesnej oceny całego systemu. Zmiana jednej wagi w celu poprawy pojedynczego scenariusza przesuwa granice decyzyjne w innych, pozornie niezwiązanych sytuacjach. Zjawisko to wystąpiło wprost w trakcie prac nad projektem: wzmocnienie priorytetu powrotu do lidera w \texttt{EscortOrderGoal} (aby eskorta nie porzucała szyku w pogoni za dalekim wrogiem) nieintencjonalnie sprawiło, że łączna waga rozkazu przekroczyła dotychczasowy pułap premii samoobrony w \texttt{KillGoal} (\texttt{kill\_self\_defense\_bonus}), przez co wojownik mógł ignorować przeciwnika atakującego go w bezpośrednim zwarciu. Wykrycie tej regresji umożliwił dopiero dedykowany test jednostkowy w GUT, potwierdzając, że w GOAP ręczne strojenie ,,na wyczucie'' bez testów niezmienników nierówności szybko prowadzi do degradacji zachowań.
+Powoduje to, że strojenie parametrów stanowi sprzężony, wielowymiarowy problem optymalizacyjny, wymagający jednoczesnej oceny całego systemu. Zmiana jednej wagi w celu poprawy pojedynczego scenariusza przesuwa granice decyzyjne w innych, pozornie niezwiązanych sytuacjach. Zjawisko to wystąpiło wprost w trakcie prac nad projektem: wzmocnienie priorytetu powrotu do lidera w \texttt{EscortOrderGoal} (aby eskorta nie porzucała szyku w pogoni za dalekim wrogiem) nieintencjonalnie sprawiło, że łączna waga rozkazu przekroczyła dotychczasowy pułap premii samoobrony w \texttt{KillGoal} (\texttt{kill\_self\_defense\_bonus}), przez co wojownik mógł ignorować przeciwnika atakującego go w bezpośrednim zwarciu. Wykrycie tej regresji umożliwił dopiero dedykowany test jednostkowy w GUT, potwierdzając, że w GOAP ręczne strojenie „na wyczucie” bez testów niezmienników nierówności szybko prowadzi do degradacji zachowań.
 
 \subsection{Atraktory graniczne i oscylacje decyzyjne}
 Drugą istotną trudnością są oscylacje powstające na styku dwóch funkcji priorytetu o przeciwnym znaku pochodnej względem odległości $d$. Jeżeli priorytet wycofania (\texttt{SurviveGoal}) maleje wraz z oddalaniem się od wroga, podczas gdy priorytet ataku (\texttt{KillGoal}) pozostaje stały, to dla dowolnej konfiguracji istnieje graniczna odległość równowagi $d^*$: przy $d \le d^*$ agent cofa się, a po przekroczeniu $d > d^*$ natychmiast odwraca się i podchodzi z powrotem. W praktyce zaobserwowano dwa takie zjawiska:
 \begin{itemize}
-    \item \textbf{Pętla ,,tańca'' dwóch ciężko rannych wojowników:} w pojedynku 1 na 1 dwóch postaci o krytycznie niskim zdrowiu bezwzględna ocena ran powodowała nieskończone naprzemienne wycofywanie się i ponowne podchodzenie na granicy \texttt{threat\_range}. Rozwiązaniem nie było wprowadzenie sztucznych opóźnień czasowych (które jedynie spowolniłyby oscylację), lecz zmiana samej funkcji oceny: wprowadzenie względnej kruchości przeciwnika w \texttt{DangerSensor} oraz premii dobicia (\texttt{kill\_finisher\_bonus}) i ostrożności dystansowej w \texttt{KillGoal}.
+    \item \textbf{Pętla „tańca” dwóch ciężko rannych wojowników:} w pojedynku 1 na 1 dwóch postaci o krytycznie niskim zdrowiu bezwzględna ocena ran powodowała nieskończone naprzemienne wycofywanie się i ponowne podchodzenie na granicy \texttt{threat\_range}. Rozwiązaniem nie było wprowadzenie sztucznych opóźnień czasowych (które jedynie spowolniłyby oscylację), lecz zmiana samej funkcji oceny: wprowadzenie względnej kruchości przeciwnika w \texttt{DangerSensor} oraz premii dobicia (\texttt{kill\_finisher\_bonus}) i ostrożności dystansowej w \texttt{KillGoal}.
     \item \textbf{Drgania na granicach celów, rozkazów i zagrożenia:} wyeliminowano je systemowo poprzez wprowadzenie histerezy na każdym poziomie decyzyjnym -- premii bieżącego celu (\texttt{current\_goal\_bonus}) w \texttt{GoapPlanner}, marginesu zmiany celu (\texttt{target\_switch\_margin}) w \texttt{TargetSensor}, dwuprogowego wejścia/wyjścia dla \texttt{IN\_DANGER}, osobnego promienia zatrzymania (\texttt{stop\_radius < radius}) w rozkazach oraz histerezy powrotu na stanowisko.
 \end{itemize}
 
 \subsection{Zatory fizyczne, paty i złożoność diagnostyki}
-W przeciwieństwie do FSM czy BT, gdzie przejścia między stanami są jawnie zapisane w kodzie, planowanie w GOAP generuje zachowania emergentne w czasie rzeczywistym. Utrudnia to analizę przyczyn nieoczekiwanych decyzji (np. dlaczego agent wybrał bezczynność lub porzucił walkę) oraz ujawnia przypadki brzegowe na styku planowania symbolicznego i fizyki 2D: wzajemny pat dwóch broniących się gardą postaci (rozwiązany przez \texttt{guard\_timeout\_cooldown}), wzajemne blokowanie się sojuszników próbujących dotrzeć do tego samego punktu rozkazu (rozwiązane przez ustępowanie na obrzeżu \texttt{order\_crowd\_margin}) czy klinowanie na przeszkodach (rozwiązane przez wspólną detekcję zatoru w \texttt{NavigationComponent}). Doświadczenia te pokazują, że przy wdrożeniu GOAP inwestycja w narzędzia inspekcji (warstwowy \texttt{DebugOverlay} z dziennikiem powodów przeplanowania) jest nie opcjonalnym dodatkiem, lecz warunkiem sprawnego rozwoju systemu.
+W przeciwieństwie do FSM czy BT, gdzie przejścia między stanami są jawnie zapisane w kodzie, planowanie w GOAP generuje zachowania emergentne w czasie rzeczywistym. Utrudnia to analizę przyczyn nieoczekiwanych decyzji (np. dlaczego agent wybrał bezczynność lub porzucił walkę) oraz ujawnia przypadki brzegowe na styku planowania symbolicznego i fizyki 2D: wzajemny pat dwóch broniących się gardą postaci (rozwiązany przez \texttt{guard\_timeout\_cooldown}), wzajemne blokowanie się sojuszników próbujących dotrzeć do tego samego punktu rozkazu (rozwiązane przez ustępowanie na obrzeżu \texttt{order\_crowd\_margin}) czy klinowanie na przeszkodach (rozwiązane przez wspólną detekcję zatoru w \texttt{NavigationComponent}). Doświadczenia te pokazują, że przy wdrożeniu GOAP inwestycja w narzędzia inspekcji (warstwowy \texttt{DebugOverlay} z dziennikiem powodów przeplanowania) nie jest opcjonalnym dodatkiem, lecz warunkiem sprawnego rozwoju systemu.
 
 \section{Badania symulacyjne wpływu parametrów agentów GOAP}
 W celu ilościowego zbadania, jak modyfikacja parametrów charakterologicznych agentów w ramach tej samej, niezmienionej puli akcji i celów wpływa na wyłaniające się zachowania grupowe, zaplanowano dwa eksperymenty symulacyjne w konfiguracji starć zespołowych $6 \times 6$. Symulacje uruchamiane są automatycznie w trybie bezgłowym (bez renderowania grafiki) w szkielecie GUT, z wykorzystaniem zasobów konfiguracyjnych \texttt{BandConfig} oraz modułu \texttt{BandSetup}. Każdy scenariusz zakłada przeprowadzenie serii \textbf{100 niezależnych bitew} przy identycznych parametrach fizycznych i bojowych (zdrowie, obrażenia, prędkość ruchu, wytrzymałość), różnicując wyłącznie badane współczynniki decyzyjne GOAP.
@@ -121,12 +123,12 @@ Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli 
     \label{tab:wklad_deweloperow}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}
-    \begin{tabular}{|p{3.5cm}|p{8.5cm}|c|}
+    \begin{tabularx}{\textwidth}{|p{3.6cm}|X|c|}
         \hline
         \textbf{Osoba wykonująca} & \textbf{Obszary wyizolowanego zaangażowania systemowego} & \textbf{Udział} \\ \hline
         \textit{Yauheni Pyryeu (kierownik projektu)} & TODO & -\% \\ \hline
         \textit{Matsvei Kasparovich} & TODO & -\% \\ \hline
-    \end{tabular}
+    \end{tabularx}
 \end{table}
 \FloatBarrier
 
@@ -137,6 +139,6 @@ Zgodnie z przyjętym zakresem pracy, aplikacja demonstracyjna została zrealizow
 
 Dzięki rygorystycznej modularności i czystemu rozdzieleniu odpowiedzialności pomiędzy rdzeniem planera, warstwą sensorów/akcji, komponentami postaci oraz warstwą wizualną, dalszy rozwój projektu może przebiegać sprawnie i bez ryzyka regresji w dwóch niezależnych kierunkach:
 \begin{itemize}
-    \item \textbf{Rozwój estetyczny i produkcyjny:} zastąpienie minimalistycznych reprezentacji postaci pełnymi grafikami 2D (lub modelami 3D), animacjami szkieletowymi, udźwiękowieniem oraz rozbudowanym interfejsem użytkownika wymaga modyfikacji wyłącznie warstwy prezentacji (\texttt{visuals/}, \texttt{ui/}), bez jakiejkolwiek ingerencji w kod planera, sensorów czy akcji GOAP.
-    \item \textbf{Rozwój architektoniczny i algorytmiczny:} dodanie nowych mechanik (np. broni dystansowej, obiektów interaktywnych, leczenia rannych sojuszników, taktycznego okrążania lub zastawiania zasadzek) sprowadza się w architekturze GOAP do zdefiniowania nowych, izolowanych klas akcji i faktów w \texttt{Facts}, bez przebudowy istniejących zachowań. Kolejnym naturalnym krokiem mogłoby być przeniesienie samego wyszukiwania A* do rozszerzenia GDExtension (C++/Rust) dla scen o setkach jednoczesnych agentów oraz integracja rdzenia \texttt{core/goap/} ze środowiskiem 3D i trójwymiarowymi siatkami nawigacyjnymi NavMesh.
+    \item \textbf{Rozwój estetyczny i produkcyjny:} zastąpienie minimalistycznych reprezentacji postaci pełnymi zasobami graficznymi 2D (lub modelami 3D), animacjami szkieletowymi, udźwiękowieniem oraz rozbudowanym interfejsem użytkownika wymaga modyfikacji wyłącznie warstwy prezentacji (\texttt{visuals/}, \texttt{ui/}), bez jakiejkolwiek ingerencji w kod planera, sensorów czy akcji GOAP.
+    \item \textbf{Rozwój architektoniczny i algorytmiczny:} dodanie nowych mechanik (np. broni dystansowej, obiektów interaktywnych, leczenia rannych sojuszników, taktycznego okrążania lub zastawiania zasadzek) sprowadza się w architekturze GOAP do zdefiniowania nowych, izolowanych klas akcji i faktów w \texttt{Facts}, bez przebudowy istniejących zachowań. Kolejnym naturalnym krokiem mogłoby być przeniesienie samego wyszukiwania A* do rozszerzenia GDExtension (C++/Rust) dla scen o setkach jednoczesnych agentów oraz integracja rdzenia \texttt{core/\allowbreak goap/} ze środowiskiem 3D i trójwymiarowymi siatkami nawigacyjnymi NavMesh.
 \end{itemize}

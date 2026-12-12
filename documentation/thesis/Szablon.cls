@@ -244,7 +244,7 @@
 
 % Silnik bibliografii
 \usepackage[backend=biber, style=numeric, bibstyle=ieee,
-           sorting=none, isbn=false, urldate=iso,
+           sorting=none, isbn=false, urldate=iso, seconds=true,
            doi=false, url=true]{biblatex}
 \addbibresource{bibliography/bibliography.bib}
 \renewbibmacro{in:}{}

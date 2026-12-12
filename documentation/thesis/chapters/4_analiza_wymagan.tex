@@ -9,10 +9,12 @@ Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznac
 \section{Specyfikacja wymagań oprogramowania}
 Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnych (WF) oraz niefunkcjonalnych (WN), w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
 
-\begin{table}[h]
+\begin{table}[!htbp]
     \centering
     \caption{Specyfikacja wymagań funkcjonalnych (WF) i niefunkcjonalnych (WN)}
     \label{tab:wymagania}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
     \begin{tabularx}{\textwidth}{|c|X|}
         \hline
         \textbf{ID} & \textbf{Opis wymagania} \\ \hline
@@ -27,14 +29,17 @@ Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnyc
         WN2 & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
     \end{tabularx}
 \end{table}
+\FloatBarrier
 
 \section{Kryteria akceptacji systemu}
 Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z mierzalnymi kryteriami akceptacji opisanymi w tabeli \ref{tab:kryteria_akceptacji}.
 
-\begin{table}[h]
+\begin{table}[!htbp]
     \centering
     \caption{Kryteria akceptacji (KA) z odniesieniami do wymagań systemowych}
     \label{tab:kryteria_akceptacji}
+    \small\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
     \begin{tabularx}{\textwidth}{|c|X|c|}
         \hline
         \textbf{ID} & \textbf{Kryterium akceptacji} & \textbf{Powiązane} \\ \hline
@@ -45,13 +50,14 @@ Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Defini
         KA5 & Repozytorium GitHub posiada dokumentację w języku Markdown obejmującą zaimplementowany moduł GOAP (planowane uzupełnienie po zakończeniu redakcji pracy). & WF5 \\ \hline
     \end{tabularx}
 \end{table}
+\FloatBarrier
 
 \section{Zespół projektowy i harmonogram}
-Proces powstawania pracy realizowano przez dwuosobowy zespół wykorzystujący metodykę zwinną Scrum wzbogaconą o elementy tablicy Kanban (podejście Scrumban z limitami WIP). Ze względu na niewielki skład, zadania szacowane były jednostką Story Points (SP) z użyciem techniki \textit{Planning Poker}. Sprinty trwały około trzech tygodni, a około 20 procent czasu pracy zespołu przeznaczano na spotkania synchronizacyjne, przeglądy kodu oraz prowadzenie testów jakościowych.
+Projekt był realizowany przez dwuosobowy zespół wykorzystujący metodykę zwinną Scrum wzbogaconą o elementy tablicy Kanban (podejście Scrumban z limitami WIP). Ze względu na niewielki skład, zadania szacowane były jednostką Story Points (SP) z użyciem techniki \textit{Planning Poker}. Sprinty trwały około trzech tygodni, a około 20 procent czasu pracy zespołu przeznaczano na spotkania synchronizacyjne, przeglądy kodu oraz prowadzenie testów jakościowych.
 
-Repozytorium kodu zarządzane było przez członków w trybie prywatnym na czas iteracji wytwórczych, ze statusem przygotowania do upublicznienia po zakończeniu prac akademickich. Harmonogram iteracji przedstawiał się następująco:
+Repozytorium kodu utrzymywane było przez członków zespołu w trybie prywatnym na czas iteracji wytwórczych, z założeniem jego upublicznienia po zakończeniu prac akademickich. Harmonogram iteracji przedstawiał się następująco:
 \begin{itemize}
     \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych oraz stworzenie prezentacji przedstawiającej te 3 algorytmy.
     \item \textbf{Sierpień -- Listopad 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
-    \item \textbf{Grudzień 2026}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, publikowanie repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
+    \item \textbf{Grudzień 2026}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, opublikowanie repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
 \end{itemize}
