@@ -49,10 +49,11 @@ class StatisticsTests(unittest.TestCase):
         self.assertEqual(smooth(list(range(21))), list(range(1, 20)))
 
     def test_reject_incomplete_duplicate_and_invalid_measurements(self):
-        header = "offset,agents,trial,mean_planning_ms,peak_planning_ms,fps\n"
-        row = "1,5,1,0.2,0.8,60\n"
+        header = "offset,agents,trial,mean_planning_ms,peak_planning_ms,fps,actions,goals\n"
+        row = "1,5,1,0.2,0.8,60,8,7\n"
         cases = [(row, "expected 20"), (row * 2, "duplicate measurement"),
                  (row.replace("60", "nan"), "invalid fps"),
+                 (row.replace(",8,7", ",8,6"), "unexpected planner configuration"),
                  (row.replace("0.8", "0.1"), "invalid FPS or planner timing")]
         for body, reason in cases:
             stream = StringIO(header + body)

@@ -155,7 +155,8 @@ def write_summary(path, summary):
 
 
 def read_performance(path):
-    fields = dict(offset=int, agents=int, trial=int, **dict.fromkeys(PERFORMANCE, float))
+    fields = dict(offset=int, agents=int, trial=int, actions=int, goals=int,
+                  **dict.fromkeys(PERFORMANCE, float))
     series = defaultdict(dict)
     for row in read_rows(path, fields):
         offset, agents, trial = row["offset"], row["agents"], row["trial"]
@@ -163,7 +164,9 @@ def read_performance(path):
         if (offset not in (0, 1) or agents not in AGENTS
                 or not 1 <= trial <= 20 or trial in series[key]):
             raise ValueError(f"unexpected or duplicate measurement: {key}, trial {trial}")
-        if row["fps"] <= 0 or row["peak_planning_ms"] < row["mean_planning_ms"]:
+        if (row["actions"], row["goals"]) != (8, 7):
+            raise ValueError(f"unexpected planner configuration: {key}, trial {trial}")
+        if row["fps"] <= 0 or not 0 < row["mean_planning_ms"] <= row["peak_planning_ms"]:
             raise ValueError(f"invalid FPS or planner timing: {key}, trial {trial}")
         series[key][trial] = row
     for offset in (0, 1):

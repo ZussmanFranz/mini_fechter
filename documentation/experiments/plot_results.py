@@ -113,6 +113,7 @@ class Figure:
 
     def marker(self, x, y, color=BLUE, r=2.4, diamond=False):
         c = self.ctx
+        c.new_path()  # A preceding text label leaves a current point; arcs must start afresh.
         if diamond:
             c.move_to(x, y - r)
             c.line_to(x + r, y)
@@ -268,7 +269,7 @@ def sensitivity(summary):
 
 def performance(series, offset):
     suffix = "z przesunięciem fazowym" if offset else "bez przesunięcia fazowego"
-    fig = Figure("Planowanie " + suffix, "1, 5, 12 i 25 agentów", 246)
+    fig = Figure("Planowanie " + suffix, "8 akcji   |   7 celów", 252)
     color = BLUE if offset else RUST
     fig.marker(9, 34, color, 2)
     fig.text(17, 34, "Pojedynczy pomiar", 8.7)
@@ -287,10 +288,14 @@ def performance(series, offset):
         y = fig.axis(label, top, 42, maximum, [100, *xs, 414])
         if metric == "fps":
             fig.path([(100, y(60)), (414, y(60))], MUTED, 1, dashed=True)
+        fig.line(100, top + 50, 414, top + 50, "EFF4F7", 11.5)
+        fig.text(4, top + 50, "Średnia", 8.5, MUTED)
         centres = []
         for x, agents in zip(xs, AGENTS):
             values = [series[offset, agents][trial][metric] for trial in range(1, 21)]
-            centres.append((x, y(fmean(values))))
+            mean = fmean(values)
+            centres.append((x, y(mean)))
+            fig.text(x, top + 50, number(mean, 1 if metric == "fps" else 3), 8.5, bold=True, align="center")
             # Spread repeated measurements only horizontally, not on the value axis.
             for i, value in enumerate(values):
                 fig.marker(x + ((7 * i) % 20 - 9.5) * 1.3, y(value), color, 1.6)
@@ -298,8 +303,8 @@ def performance(series, offset):
         for x, cy in centres:
             fig.marker(x, cy, INK, 3.3, True)
     for agents, x in zip(AGENTS, xs):
-        fig.text(x, 221, str(agents), 8.8, align="center")
-    fig.text((xs[0] + xs[-1]) / 2, 236, "Liczba aktywnych agentów", 9, bold=True, align="center")
+        fig.text(x, 231, str(agents), 8.8, align="center")
+    fig.text((xs[0] + xs[-1]) / 2, 244, "Liczba aktywnych agentów", 9, bold=True, align="center")
     return fig
 
 
