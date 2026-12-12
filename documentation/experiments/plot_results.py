@@ -129,12 +129,13 @@ class Figure:
         c.set_line_width(1.25 if diamond else 0.55)
         c.stroke()
 
-    def axis(self, label, top, height, maximum, xs):
+    def axis(self, label, top, height, maximum, xs, parts=2):
         """One unit and one vertical scale per strip."""
         self.block(4, top + height / 2, label)
         for x in xs:
             self.line(x, top, x, top + height, "E1E7EC", 0.4)
-        for ratio in (0, 0.5, 1):
+        for i in range(parts + 1):
+            ratio = i / parts
             y = top + (1 - ratio) * height
             self.text(xs[0] - 8, y, number(ratio * maximum), 8, MUTED, align="right")
             self.line(xs[0], y, xs[-1], y, GRID if ratio else "96ABB9", 0.55)
@@ -183,7 +184,7 @@ def comparison(data):
     for i, (metric, label, maximum, digits) in enumerate(rows):
         y = 62 + i * 54
         fig.block(4, y, label)
-        ticks = 3 if maximum == 6 else 4
+        ticks = next((parts for parts in (4, 3, 5) if maximum % parts == 0), 4)
         for tick in range(ticks + 1):
             x = left + (right - left) * tick / ticks
             fig.line(x, y - 12, x, y + 12)
@@ -233,7 +234,7 @@ def sensitivity(summary):
     for top, label, metric, maximum in rows:
         if maximum is None:
             maximum = ceiling(max(d[metric] for d in data))
-        y = fig.axis(label, top, 50, maximum, xs[::5])
+        y = fig.axis(label, top, 50, maximum, xs[::5], parts=5 if metric == "win_pct_a" else 2)
         if metric == "win_pct_a":
             wins = [d[metric] for d in data]
             fig.path(list(zip(xs[1:-1], map(y, smooth(wins)))), INK, 1.65)
@@ -308,10 +309,11 @@ def performance(series, offset):
     return fig
 
 
-def generate(source, destination, only=None):
+def generate(source, destination, only=None, check=False):
     """Check all requested inputs and render to staging before replacing any output."""
-    destination.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=destination) as folder:
+    if not check:
+        destination.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=None if check else destination) as folder:
         stage = Path(folder)
         if only != "performance":
             summary = read_battles(source / "battles.csv")
@@ -323,11 +325,21 @@ def generate(source, destination, only=None):
             series = read_performance(source / "performance.csv")
             for offset, suffix in ((1, ""), (0, "_no_offset")):
                 performance(series, offset).save(stage, "wykres_wydajnosci" + suffix)
+        stale = []
         for path in sorted(stage.iterdir()):
-            target = destination / ("experiments" if path.suffix == ".csv" else "thesis/images")
-            target.mkdir(parents=True, exist_ok=True)
-            path.replace(target / path.name)
-            print(target / path.name)
+            subdir = "experiments" if path.suffix == ".csv" else "thesis/images"
+            target = destination / subdir / path.name
+            if check:
+                if not target.is_file() or path.read_bytes() != target.read_bytes():
+                    stale.append(str(target))
+                else:
+                    print("OK", target)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(target)
+                print(target)
+        if stale:
+            raise SystemExit("Missing or different output:\n" + "\n".join(stale))
 
 
 if __name__ == "__main__":
@@ -336,5 +348,6 @@ if __name__ == "__main__":
     parser.add_argument("--source", type=Path, default=root, help="directory with the raw CSV files")
     parser.add_argument("--destination", type=Path, default=root.parent, help="documentation directory")
     parser.add_argument("--only", choices=("battles", "performance"))
+    parser.add_argument("--check", action="store_true", help="compare regenerated files without replacing them")
     args = parser.parse_args()
-    generate(args.source, args.destination, args.only)
+    generate(args.source, args.destination, args.only, args.check)

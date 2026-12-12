@@ -16,6 +16,11 @@ odpowiadający `documentation/` (`--destination KATALOG`). Istniejące pliki
 wynikowe są zastępowane dopiero po odczytaniu i narysowaniu wszystkich
 wybranych serii. Wejściowe CSV pozostają bez zmian.
 
+Do kontroli bez nadpisywania wyników służy
+`python3 -B documentation/experiments/plot_results.py --check`.
+Porównanie jest bajtowe: przy zmianie wersji biblioteki Cairo lub pliku czcionki
+wygląd może być podobny, a bajty rysunków inne.
+
 Wyniki: `experiments/summary.csv` (23 wiersze z rozdziału 7; kropka dziesiętna)
 oraz pliki `thesis/images/{wykres_wydajnosci,wykres_wydajnosci_no_offset,exp_bravery,exp_loyalty,exp_sensitivity}`.
 Do pracy należy używać wersji PDF (grafika wektorowa, szerokość 150 mm),
