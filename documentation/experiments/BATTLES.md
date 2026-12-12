@@ -74,8 +74,7 @@ w `protocol.gd`; po zmianie należy ponownie uruchomić całą zmienioną serię
 - Nasiona od 2026121200 do 2026121504 są unikalne, również przy uruchamianiu
   pojedynczej serii. Lokalny generator rozstawienia i generator używany przez grę
   są inicjowane osobno: odpowiednio `seed XOR 0x5EED1234` i `seed`. Po każdej
-  próbie zatrzymywane są również kontrolery
-  ocalałych postaci, a stan meczu jest zerowany.
+  próbie zatrzymywane są kontrolery ocalałych postaci i zerowany jest stan meczu.
 
 ## Pola i mianowniki
 
@@ -117,3 +116,23 @@ Aby zweryfikować nową serię, uruchom polecenie w dwóch niezależnych procesa
 zawsze z nowym katalogiem wyników. Porównaj osobno obydwa pliki `battles.csv`
 i obydwa `battles_starts.csv` (np. poleceniem `cmp`). Powtórek kontrolnych
 nie dolicza się do liczby niezależnych obserwacji.
+
+## Dołączona seria pomiarowa
+
+Podstawa: `devel` (`ae3ed35`), Arch Linux, AMD Ryzen 7 2700X,
+Godot 4.7.2 (`ed1daf0bf`), GUT 9.7.1, tryb bezgłowy. Pliki zawierają
+**jeden** pełny przebieg `all`: 305 bitew i 1830 par pozycji początkowych.
+Powtórka nie zwiększa liczebności próby.
+
+Ważna jest kolejność prób. Dla siedmiu wspólnych nasion między trybami
+`smoke` i `all` pozycje startowe były identyczne, ale stwierdzono różnice
+w 5 spośród 7 wierszy wynikowych. Samo nasiono nie wystarcza
+do odtworzenia pojedynczego wyniku poza jego sekwencją. Do weryfikacji
+załączonych danych należy powtórzyć `all`, bez łączenia oddzielnych serii.
+
+Sumy SHA-256 (w katalogu z plikami CSV):
+
+```text
+d867724631a8c16666a637706786be242fc6e854e2da19128c8d6745040b53cf  battles.csv
+e890de3866bd8625ed8d5e9b5b252642ed477e005eda2c180b938693c3bea753  battles_starts.csv
+```
