@@ -144,12 +144,12 @@ Zaimplementowano łącznie 14 niezależnych warstw diagnostycznych, w tym 8 wysp
 \section{Testowanie automatyczne w środowisku GUT}
 Zgodnie z dobrymi praktykami inżynierii oprogramowania \cite{sommerville_se}, logika systemu została zabezpieczona rozbudowanym zestawem testów automatycznych zbudowanych na podstawie szkieletu GUT \cite{gut_docs}. Architektura projektu konsekwentnie wydziela czyste reguły matematyczne i decyzyjne jako metody statyczne, co pozwoliło na szybkie i deterministyczne testowanie logiki bez konieczności uruchamiania pełnych scen gry.
 
-W~standardowym przebiegu wykonano \textbf{367 testów w~35 skryptach}. Wszystkie testy zakończyły się powodzeniem. Zestaw obejmuje cztery grupy:
+W~standardowym przebiegu wykonano \textbf{369 testów w~35 skryptach}. Wszystkie testy zakończyły się powodzeniem. Zestaw obejmuje cztery grupy:
 \begin{itemize}
     \item \textbf{Testy rdzenia GOAP (\texttt{tests/\allowbreak core/\allowbreak goap/}):} weryfikacja optymalności wyszukiwania A*, dopuszczalności heurystyki, ochrony przed cyklami, respektowania limitów \texttt{max\_depth}/\allowbreak\texttt{max\_nodes}, wyboru celu z histerezą oraz ścisłego typowania \texttt{WorldState} na abstrakcyjnym przykładzie bez zależności od gry.
     \item \textbf{Testy warstwy AI (\texttt{tests/\allowbreak game/\allowbreak ai/}):} dedykowane zestawy testów dla \texttt{GoapAgent} (rytm myślenia, powody przeplanowania, nieprzerywalność akcji), sensorów, celów, akcji, hierarchii rozkazów (w tym testy braku telepatii dla niewidocznych celów i krzywych priorytetu zależnych od \texttt{loyalty}), wiedzy patrolowej oraz konfiguracji oddziałów \texttt{BandSetup}.
     \item \textbf{Testy komponentów i środowiska (\texttt{tests/\allowbreak game/\allowbreak characters/}, \texttt{level/}, \texttt{ui/}):} testy jednostkowe i integracyjne fizyki percepcji, tłumienia komunikacji przez ściany, systemu walki, nawigacji, nakładki \texttt{DebugOverlay} oraz pauzy taktycznej.
-    \item \textbf{Testy protokołu doświadczeń (\texttt{tests/\allowbreak experiments/}):} sześć testów sprawdza m.in. harmonogram, profile, rozstrzyganie starć i~zliczanie obserwacji. Pełne 305 symulacji uruchamia się osobno, poza standardowym zestawem.
+    \item \textbf{Testy protokołu doświadczeń (\texttt{tests/\allowbreak experiments/}):} osiem testów sprawdza m.in. harmonogram, profile, przydział eskorty, rozstrzyganie starć i~zliczanie obserwacji. Pełne 305 symulacji uruchamia się osobno, poza standardowym zestawem.
 \end{itemize}
 
 W procesie tworzenia i rozbudowy wybranych skryptów testowych w szkielecie GUT autor wspomagał się narzędziami generatywnej sztucznej inteligencji (GenAI). Oświadczam, że treści wygenerowane przy pomocy GenAI poddałem krytycznej analizie i zweryfikowałem -- każdy przypadek testowy został sprawdzony pod kątem poprawności założeń merytorycznych, zgodności ze specyfikacją modułów oraz poprawności wykonania w środowisku docelowym.
@@ -232,6 +232,21 @@ W~tab.~\ref{tab:wyniki_fps} i~na rys.~\ref{fig:wykres_wydajnosci} widać różni
 Na wykresie dla 12 agentów wyróżnia się piąta próba bez przesunięcia. W~jednym kroku wywołania planera zajęły łącznie $7{,}382$~ms. Wynik ten uwzględniono w~średniej. Także porównanie median szczytów, mniej wrażliwych na pojedynczą wysoką wartość, wskazuje na korzyść przesunięcia: $0{,}849$~ms wobec $3{,}238$~ms przy jednoczesnym rozpoczęciu pracy.
 
 Mniejszy szczyt nie oznacza szybszego pojedynczego planowania. Dla pięciu agentów średni czas wywołania z~przesunięciem był o~$26{,}6\%$ dłuższy, a~FPS wzrósł tylko w~10 z~20 par. Przy 25 agentach średni szczyt spadł z~$6{,}560$ do $1{,}402$~ms, a~średnia liczba klatek na sekundę nie wzrosła: wyniosła odpowiednio $50{,}2$ i~$48{,}8$. W~badanym scenariuszu korzyścią było więc ograniczenie spiętrzeń obciążenia, nie systematyczne zwiększenie FPS.
+
+\clearpage
+\textbf{Profil obciążenia procesora w~czasie.} Dla 5 i~25 agentów powtórzono oba warianty z~ziarnami pierwszej pary prób. W~tych czterech dodatkowych przebiegach czas CPU mierzono za pomocą modułu \texttt{GDExtension} uruchamianego wyłącznie w~teście. Nie doliczano ich do 160 prób z~tabel.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/profil_cpu.pdf}
+    \caption[Profil obciążenia CPU w~obu wariantach planowania]{Czas CPU planera w~takcie fizyki i~obciążenie procesu Godot. Na osi poziomej podano czas rzeczywisty od rozpoczęcia pomiaru.}
+    \label{fig:profil_cpu}
+\end{figure}
+\FloatBarrier
+
+Na rys.~\ref{fig:profil_cpu} zsumowano czas CPU planera na głównym wątku w~każdym takcie. Osobno zmierzono obciążenie całego procesu, wraz z~renderowaniem, dzieląc sumę czasów CPU wszystkich wątków przez czas rzeczywisty. Stąd $100\%$ odpowiada jednemu w~pełni zajętemu procesorowi logicznemu. W~okna trwające co najmniej 50~ms grupowano pełne klatki. Taki pomiar może wygładzić skoki widoczne w~pojedynczych taktach.
+
+Przy pięciu agentach przesunięcie obniżyło szczyt czasu CPU planera z~$1{,}519$ do $0{,}350$~ms, a~przy 25 agentach z~$6{,}936$ do $1{,}231$~ms. Przy 25 agentach te same 250 wywołań rozłożyło się na 110 zamiast 10 ze~130 taktów. Łączny czas CPU planera wzrósł jednak z~$62{,}28$ do $70{,}41$~ms. W~tym przebiegu zmalał więc szczyt, ale nie łączny koszt planowania.
 
 \clearpage
 \section{Weryfikacja osiągnięcia założeń projektowych}

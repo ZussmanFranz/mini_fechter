@@ -1,11 +1,11 @@
-"""Recompute the five thesis tables from measured CSVs. No third-party dependencies."""
+"""Recompute the six experimental thesis tables from measured CSVs. No third-party dependencies."""
 
 import argparse
 import csv
 import math
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
-from statistics import fmean
+from statistics import fmean, variance
 
 HERE = Path(__file__).resolve().parent
 CHAPTERS = HERE.parent / "thesis" / "chapters"
@@ -24,7 +24,7 @@ def read_csv(path):
 
 def number(value, decimals=2):
     if value is None:
-        return "--"  # No winning battle: there is no conditional mean.
+        return "--"  # Missing conditional mean (0 wins) or sample variance (<2 wins).
     if not math.isfinite(value):
         raise ValueError(f"Non-finite measurement: {value}")
     # Remove sub-nanosecond floating-point noise before rounding for print.
@@ -95,6 +95,79 @@ def sweep_rows(groups):
                number(mean(rows, "duration_s"))]
 
 
+def step_metrics(rows):
+    """Indicator and loss count use every trial; a duration only enters on an A win."""
+    indicators = [int(row["winner"] == "a") for row in rows]
+    losses = [6 - int(row["alive_a"]) for row in rows]
+    times = [float(row["duration_s"]) for row in rows if row["winner"] == "a"]
+    return (variance(indicators), fmean(times) if times else None,
+            variance(times) if len(times) >= 2 else None, fmean(losses), variance(losses))
+
+
+def variance_rows(groups):
+    for k in range(21):
+        rows = groups["sensitivity", k]
+        wins = count(rows, "a")
+        yield [str(k), f"{wins} / {count(rows, 'b')}",
+               f"{count(rows, 'timeout')} / {count(rows, 'draw')}",
+               str(20 * wins), *(number(x) for x in step_metrics(rows))]
+
+
+def check_starts(records, expected_seeds):
+    """Check actual spawn order, roles and mirrored columns, not only the requested preset."""
+    slots = {}
+    for row in records:
+        seed, slot = int(row["seed"]), int(row["slot"])
+        group = slots.setdefault(seed, {})
+        if seed not in expected_seeds or not 1 <= slot <= 6 or slot in group:
+            raise ValueError(f"Unknown or duplicate starting slot: {seed=}, {slot=}")
+        for side in ("left", "right"):
+            leader = int(row["leader_slot_" + side])
+            captain = int(row["is_captain_" + side])
+            if leader != (1 if slot <= 3 else 4) or captain != int(slot == 1):
+                raise ValueError(f"Unexpected leader or captain: {seed=}, {slot=}, {side=}")
+        a, b = float(row["x_left"]), float(row["x_right"])
+        y, z = float(row["y_left"]), float(row["y_right"])
+        if not (a == -b and y == z and abs(y) <= 40.0001 and 0 < b <= 282.0001):
+            raise ValueError(f"Unexpected starting coordinates: {seed=}, {slot=}")
+        group[slot] = (b, z)
+    if set(slots) != expected_seeds:
+        raise ValueError("Missing or unexpected starts")
+    for seed, group in slots.items():
+        if len(group) != 6:
+            raise ValueError(f"Incomplete formation: {seed=}")
+        x, y = group[1]
+        if not 51.9999 <= x <= 72.0001 or any(
+            abs(pos[0] - x - 42 * (slot - 1)) > 0.0001 or abs(pos[1] - y) > 0.0001
+            for slot, pos in group.items()
+        ):
+            raise ValueError(f"Incorrect spacing or order: {seed=}")
+
+
+def check_battle(row, group):
+    series, k = group
+    profiles = {
+        "bravery": (1.5, 0.5, 1, 0.5, 1.5, 1),
+        "loyalty": (1, 1, 1.5, 1, 1, 0.5),
+        "sensitivity": (1 + 0.04 * k, 1 - 0.04 * k, 1, 1, 1, 1),
+    }
+    parameters = [float(row[f"{p}_{side}"]) for side in "ab" for p in ("aggression", "fear", "loyalty")]
+    if not all(math.isclose(x, y, abs_tol=1e-8) for x, y in zip(parameters, profiles[series])):
+        raise ValueError(f"Unexpected profile for {series}, step {k}")
+    expected_side = "left" if (k + int(row["trial"])) % 2 else "right"
+    if row["side_a"] != expected_side:
+        raise ValueError(f"Unexpected orientation for seed {row['seed']}")
+    for side in "ab":
+        if int(row[f"leaders_{side}"]) != 2 or int(row[f"escort_samples_{side}"]) <= 0:
+            raise ValueError(f"Missing squads for seed {row['seed']}")
+    a, b = int(row["alive_a"]), int(row["alive_b"])
+    outcome = {(True, False): "a", (False, True): "b", (False, False): "draw", (True, True): "timeout"}
+    time = float(row["duration_s"])
+    if (not 0 <= a <= 6 or not 0 <= b <= 6 or row["winner"] != outcome[a > 0, b > 0]
+            or not 0 < time <= 60 or (row["winner"] == "timeout" and time != 60)):
+        raise ValueError(f"Invalid outcome or duration for seed {row['seed']}")
+
+
 def tables():
     performance = read_csv(HERE / "performance.csv")
     summaries = read_csv(HERE / "performance_summary.csv")
@@ -103,17 +176,24 @@ def tables():
     yield 6, "wyniki_fps", performance_rows(performance, summaries, 1)
     yield 6, "wyniki_fps_no_offset", performance_rows(performance, summaries, 0)
     groups = {("bravery", 0): [], ("loyalty", 0): [], **{("sensitivity", k): [] for k in range(21)}}
+    seeds = set()
     for row in read_csv(HERE / "battles.csv"):
-        groups[row["experiment"], int(row["step"])].append(row)
+        key = row["experiment"], int(row["step"])
+        seed = int(row["seed"])
+        if seed in seeds:
+            raise ValueError(f"Duplicate battle seed {seed}")
+        seeds.add(seed)
+        check_battle(row, key)
+        groups[key].append(row)
+    check_starts(read_csv(HERE / "battles_starts.csv"), seeds)
     for (name, step), rows in groups.items():
         n = 5 if name == "sensitivity" else 100
         if sorted(int(r["trial"]) for r in rows) != list(range(1, n + 1)):
             raise ValueError(f"Expected trials 1..{n} for {name}, step {step}")
-        if any(r["winner"] not in {"a", "b", "draw", "timeout"} for r in rows):
-            raise ValueError(f"Invalid outcome for {name}, step {step}")
     yield 7, "exp_bravery", comparison_rows(groups["bravery", 0], False)
     yield 7, "exp_loyalty", comparison_rows(groups["loyalty", 0], True)
     yield 7, "exp_sensitivity", sweep_rows(groups)
+    yield 7, "exp_variance", variance_rows(groups)
 
 
 def main():
