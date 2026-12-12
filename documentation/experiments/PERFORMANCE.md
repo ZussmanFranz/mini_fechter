@@ -7,13 +7,15 @@ na monitorze gracza. Nie zmieniono kodu gry, głównej sceny ani jej ustawień.
 ## Odtwarzanie
 
 Z katalogu głównego repozytorium (Linux, Godot 4.7.2, Python 3.9+, Bash, taskset, timeout,
-xvfb-run z xauth, Vulkan Mesa/Lavapipe):
+xvfb-run z xauth, Vulkan Mesa/Lavapipe; dla dodatkowego profilu CPU także
+architektura x86_64 i kompilator C11 dostępny jako `cc`):
 
 ```bash
 exp=mini-fechter/experiments/performance
 
 # Kontrola zapisanych wyników, bez uruchamiania silnika i zapisu plików
 python3 -B "$exp/analyze.py" documentation/experiments --check
+python3 -B "$exp/timeline.py" documentation/experiments --check
 python3 -B -m unittest discover -s "$exp" -v
 
 # Próba techniczna: osiem okien, bez tworzenia tabel z wynikami
@@ -21,6 +23,9 @@ bash "$exp/run.sh" documentation/experiments/pilot-local --pilot
 
 # Właściwe badanie: 160 okien, około 7 minut
 bash "$exp/run.sh" documentation/experiments/run-local
+
+# Osobny profil CPU: po jednej parze dla 5 i 25 agentów
+bash "$exp/run.sh" documentation/experiments/profile-local --profile
 ```
 
 Skrypt wymaga **nowych** katalogów wyjściowych, aby nie nadpisać wyników.
@@ -51,10 +56,10 @@ i zegara wymuszonego; nie zmieniono mechanizmu samego pomiaru.
   Liczba wywołań `frame_post_draw` musi odpowiadać przyrostowi
   `Engine.get_frames_drawn()`. Nie jest to test wydajności sprzętowej karty
   graficznej: programowy rasteryzator i logika współdzielą zasoby CPU.
-- Dane pochodzą z jednego procesu i jednej sesji systemowej. Podczas
-  drugiego powtórzenia w tle przez krótki czas generowano również próbny
-  wykres. Zachowano wszystkie okna i opóźnione klatki; nie filtrowano
-  obserwacji odstających.
+- Główna seria 160 prób pochodzi z jednego procesu i jednej sesji
+  systemowej. W tle przez krótki czas generowano próbne wykresy i składano
+  roboczą wersję dokumentu. Nie izolowano obciążenia systemu. Zachowano
+  wszystkie okna i opóźnione klatki; nie filtrowano obserwacji odstających.
 
 ## Scenariusz i kontrola obciążenia
 
@@ -145,3 +150,65 @@ dla dowolnej rozgrywki. Dla 12 agentów średnia przekraczała 60 FPS,
 ale część klatek przekroczyła budżet. Przy 25 agentach oba warianty
 miały średnio mniej niż 60 FPS. Samo rozłożenie cykli nie usuwa kosztu
 renderowania ani pozostałych podsystemów gry.
+
+## Osobny profil czasu CPU
+
+Dla wykresów przebiegu wykonano dodatkowy pomiar z włączonymi zegarami CPU,
+**nie** wykorzystano czasu ściennego jako przybliżenia czasu procesora.
+Przed pomiarem wybrano powtórzenie nr 1 przy 5 i 25 agentach dla obu
+wariantów, bez wybierania najkorzystniejszej próby. To odpowiednio ziarna
+420105 i 420125. Zachowano ten sam scenariusz, fazy i kolejność wariantów.
+W zapisanych czterech próbach każdy agent planował w tych samych taktach
+co w odpowiadającej mu próbie pierwotnej. Są to osobne przebiegi,
+nie kolejne powtórzenia w tabelach: 520 taktów, 600 planów, 754 klatki.
+
+Skrypt `run.sh KATALOG --profile` generuje interfejs GDExtension z lokalnego Godot
+i buduje moduł `cpu_clock.c` w ignorowanym katalogu
+`mini-fechter/.godot/performance-cpu/`. Moduł nie wymaga instalacji
+w systemie. Ładuje go wyłącznie opcjonalny tryb profilowania. Zapis
+`performance_cpu_trace.jsonl` zawiera surowe odczyty zegarów oraz
+dane analogiczne do śladu głównego:
+
+- `plan_cpu_ns` odpowiada pozycjom `plans` w tej samej kolejności.
+  To różnice `clock_gettime(CLOCK_THREAD_CPUTIME_ID)` na wątku głównym
+  wokół pojedynczego wywołania planera, z niewielkim kosztem pomiaru.
+  Wewnątrz zmierzono również upływ czasu ściennego. Granice odczytów nie
+  są idealnie równoczesne, więc dla krótkich wywołań CPU może nieznacznie
+  przekroczyć wewnętrzny pomiar czasu ściennego.
+- `tick_wall_us_cpu_ns` przechowuje kolejno początek taktu w mikrosekundach
+  zegara monotonicznego i czas CPU w nanosekundach dla grupy aktualizacji
+  między priorytetami fizyki −100 i 100. W tym przedziale aktualizują się
+  postacie. Jest to **część** kroku fizyki objęta skryptami, w tym planer,
+  a nie czas całego silnika ani suma ze wszystkich wątków.
+- `frame_process_ns` to narastający czas CPU wszystkich wątków procesu
+  Godot (`CLOCK_PROCESS_CPUTIME_ID`) odczytany na granicach `frame_us`.
+  Uwzględnia m.in. programowe renderowanie w procesie, nie obejmuje
+  odrębnego procesu serwera Xvfb.
+
+W `performance_timeline.csv` każdy wiersz odpowiada jednemu taktowi.
+`time_ms` to rzeczywisty początek przetwarzania taktu względem początku
+okna, nie numer taktu podzielony przez 60. `planning_ms` (czas ścienny)
+i `planning_cpu_ms` (czas CPU) są sumami wywołań planera w takcie.
+Takty bez wywołań mają zera. `physics_cpu_ms` już zawiera czas planera,
+więc tych wartości nie należy dodawać.
+
+W `performance_process_cpu.csv` łączono kolejne pełne klatki do osiągnięcia
+co najmniej 50 ms; końcową resztę krótszą niż 50 ms dołączono do poprzedniego
+okna. W ten sposób uzyskano 152 sąsiadujące w obrębie prób przedziały
+o długości 50,118–74,181 ms bez pomijania i powielania klatek.
+`process_cpu_pct = 100 × ΔCPU / Δt`, gdzie oba czasy są w tej samej jednostce.
+100% oznacza jeden w pełni zajęty procesor logiczny. Przedziały obejmujące
+kilka taktów nie odwzorowują każdego piku pojedynczego planera.
+
+| Agenci i wariant | Takty z planami / 130 | Szczyt CPU planera [ms/takt] | Suma CPU planera [ms] | Średnie użycie CPU procesu |
+| --- | ---: | ---: | ---: | ---: |
+| 5, razem | 10 | 1,519 | 11,40 | 186,57% |
+| 5, z fazami | 50 | 0,350 | 11,71 | 191,77% |
+| 25, razem | 10 | 6,936 | 62,28 | 161,09% |
+| 25, z fazami | 110 | 1,231 | 70,41 | 159,49% |
+
+Średnie użycie CPU to stosunek czasu CPU do czasu całej próby, równoważny
+średniej ważonej długością okien. W tych dwóch parach przesunięcie
+rozłożyło pracę na większą liczbę taktów i zmniejszyło jej maksymalny koszt
+w jednym takcie. Nie zmniejszyło łącznego czasu CPU planera. Nie należy
+wywodzić z tych pojedynczych profili poprawy wydajności całego procesu.

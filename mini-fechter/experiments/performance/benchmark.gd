@@ -2,6 +2,7 @@ extends Node2D
 ## A controlled, rendered load test. Run this scene, not the main game.
 ## Each fighter uses the game's real controller, actions, goals and pathfinding.
 
+const CpuProfile := preload("res://experiments/performance/cpu_profile.gd")
 const FIGHTER := preload("res://game/characters/fighter.tscn")
 const SIZES: Array[int] = [1, 5, 12, 25]
 const TRIALS := 20
@@ -22,6 +23,7 @@ class Sample:
 	var tick: int = 0
 	var events: Array[Array] = []
 	var valid: bool = true
+	var profile: CpuProfile
 
 
 class TimedPlanner extends GoapPlanner:
@@ -31,10 +33,14 @@ class TimedPlanner extends GoapPlanner:
 	func plan_best(start: WorldState, goals: Array[GoapGoal], actions: Array[GoapAction],
 			agent: Object, current_goal: GoapGoal = null,
 			current_goal_bonus: float = 0.0) -> GoapPlan:
+		var cpu_begin := CpuProfile.thread_ns() if sample.profile else 0
 		var begin := Time.get_ticks_usec()
 		var result := super.plan_best(start, goals, actions, agent, current_goal, current_goal_bonus)
 		var elapsed := Time.get_ticks_usec() - begin
+		var cpu_end := CpuProfile.thread_ns() if sample.profile else 0
 		if sample.tick > 0 and sample.tick <= MEASURE:
+			if sample.profile:
+				sample.profile.plans.append(cpu_end - cpu_begin)
 			sample.events.append([sample.tick, index, elapsed, result.nodes_expanded])
 			if not result.is_found or result.hit_limit or not result.goal is HoldOrderGoal \
 					or result.actions.size() != 2 or not result.actions[0] is MoveToOrderAction \
@@ -43,6 +49,7 @@ class TimedPlanner extends GoapPlanner:
 		return result
 
 
+var _profile: CpuProfile
 var _sample: Sample
 var _file: FileAccess
 
@@ -71,14 +78,20 @@ func _realtime_launch() -> bool:
 func _ready() -> void:
 	process_physics_priority = -100
 	var args := OS.get_cmdline_user_args()
-	if args.size() not in [1, 2] or (args.size() == 2 and args[1] != "pilot"):
-		_fail("Expected output JSONL path, optionally followed by pilot.")
+	if args.size() not in [1, 2] or (args.size() == 2 and args[1] not in ["pilot", "profile"]):
+		_fail("Expected output JSONL path, optionally followed by pilot or profile.")
 		return
 	if DisplayServer.get_name() == "headless" or not _realtime_launch() \
 			or Engine.time_scale != 1.0 or Engine.physics_ticks_per_second != 60 \
 			or Engine.max_fps != 0 or DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
 		_fail("Use Linux and real rendering, 60 Hz physics, no fixed FPS, cap or VSync.")
 		return
+	if args.size() == 2 and args[1] == "profile":
+		_profile = CpuProfile.new()
+		add_child(_profile)
+		if not _profile.setup():
+			_fail("Run the CPU profile launcher to build the measurement helper.")
+			return
 	if FileAccess.file_exists(args[0]):
 		_fail("Refusing to overwrite an existing trace.")
 		return
@@ -111,6 +124,8 @@ func _ready() -> void:
 		# Rotate the sizes and alternate which phase condition runs first.
 		for position in SIZES.size():
 			var count := SIZES[(position + trial - 1) % SIZES.size()]
+			if _profile and count not in [5, 25]:
+				continue
 			for pass_index in 2:
 				var offset := (trial + pass_index) % 2
 				if not await _run(count, trial, offset):
@@ -123,6 +138,8 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if _sample != null:
 		_sample.tick += 1
+		if _profile:
+			_profile.before_tick()
 
 
 func _run(count: int, trial: int, offset: int) -> bool:
@@ -136,6 +153,7 @@ func _run(count: int, trial: int, offset: int) -> bool:
 	var group := Node2D.new()
 	add_child(group)
 	_sample = Sample.new()
+	_sample.profile = _profile
 	_sample.tick = -WARMUP
 	for index in count:
 		var body := FIGHTER.instantiate() as Character
@@ -162,6 +180,8 @@ func _run(count: int, trial: int, offset: int) -> bool:
 	var actual_warmup := WARMUP + _sample.tick
 	_sample.tick = 0
 	_sample.events.clear()
+	if _profile:
+		_profile.start(MEASURE)
 	var started := Time.get_ticks_usec()
 	var last := started
 	var drawn := Engine.get_frames_drawn()
@@ -169,6 +189,8 @@ func _run(count: int, trial: int, offset: int) -> bool:
 	while _sample.tick < MEASURE:
 		await RenderingServer.frame_post_draw
 		var now := Time.get_ticks_usec()
+		if _profile:
+			_profile.after_frame()
 		intervals.append(now - last)
 		last = now
 	var n_frames := Engine.get_frames_drawn() - drawn
@@ -182,12 +204,15 @@ func _run(count: int, trial: int, offset: int) -> bool:
 		# Disabling calls agent.stop(), disconnecting the sensors' references.
 		body.get_controller().enabled = false
 	GameState.reset()
-	_write({
+	var record := {
 		"trial": trial, "agents": count, "offset": offset, "seed": trial_seed,
 		"started_monotonic_us": started, "finished_monotonic_us": last,
 		"phase_us": phases, "warmup": actual_warmup, "render_ticks": _sample.tick,
 		"frames": n_frames, "frame_us": intervals, "plans": _sample.events
-	})
+	}
+	if _profile:
+		record.merge(_profile.finish())
+	_write(record)
 	print("trial=", trial, " n=", count, " offset=", offset, " plans=", _sample.events.size(),
 			" frames=", n_frames, " physics=", _sample.tick)
 	_sample = null
