@@ -1,18 +1,17 @@
 extends RefCounted
 ## Chapter 7. A is the factor under test; side is physical, not a team label.
-## These explicit presets can be changed without touching the game or RNG.
+## The first two contrasts are fixed by experiments 65 and 66.
 
 const TOTAL := 305
 const TIMEOUT_SECONDS := 60
 const HZ := 60
 const SEED_BASE := 2026121200
 
-# Working contrasts for experiments 1 and 2, symmetric about the 1.0 default.
-# Experiment 3 is defined independently by the chapter's sweep equation.
-const BRAVE := Vector3(1.8, 0.2, 1.0) # aggression, fear, loyalty
-const COWARDLY := Vector3(0.2, 1.8, 1.0)
-const LOYAL := Vector3(1.0, 1.0, 1.8)
-const DISOBEDIENT := Vector3(1.0, 1.0, 0.2)
+# Experiment 70 uses twenty equal increments plus its k=0 reference.
+const BRAVE := Vector3(1.5, 0.5, 1.0) # aggression, fear, loyalty
+const COWARDLY := Vector3(0.5, 1.5, 1.0)
+const LOYAL := Vector3(1.0, 1.0, 1.5)
+const DISOBEDIENT := Vector3(1.0, 1.0, 0.5)
 
 const HEADER := "experiment,step,trial,seed,side_a," \
 		+ "aggression_a,fear_a,loyalty_a,aggression_b,fear_b,loyalty_b," \
@@ -51,18 +50,6 @@ func _init(index: int) -> void:
 		trial = (index - 200) % 5 + 1
 		profile_a = Vector3(1.0 + 0.04 * step, 1.0 - 0.04 * step, 1.0)
 		profile_b = Vector3.ONE
-
-
-func config(for_a: bool) -> BandConfig:
-	var profile := profile_a if for_a else profile_b
-	var band := BandConfig.new()
-	band.promote_leader_to_captain = false
-	band.form_squads = experiment == "loyalty"
-	band.squad_size = 3
-	band.stat_overrides = {
-		&"aggression": profile.x, &"fear": profile.y, &"loyalty": profile.z,
-	}
-	return band
 
 
 func fields() -> PackedStringArray:

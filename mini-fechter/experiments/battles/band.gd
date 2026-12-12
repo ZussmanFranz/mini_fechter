@@ -1,12 +1,13 @@
 extends RefCounted
 ## A passive observer of six standard AI fighters. No changes to their logic.
 
-const FIGHTER := preload("res://game/characters/fighter.tscn")
 const SIZE := 6
 
 var fighters: Array[Character] = []
-var squads: Array[Array] = []
 var agents: Array[GoapAgent] = []
+## One-based index of the actual VIP from EscortOrder, or the leader's own slot.
+var leader_slots := PackedInt32Array()
+var leaders := 0
 var initial_hp := 0.0
 var alive := SIZE
 var plans := 0
@@ -17,43 +18,44 @@ var escort_distance_sum := 0.0
 var escort_samples := 0
 
 
-func spawn(parent: Node2D, on_left: bool, config: BandConfig, slots: PackedVector2Array,
-		nav_map: RID = RID()) -> void:
-	for slot in slots:
-		var fighter := FIGHTER.instantiate() as Character
-		fighter.team_id = 1 if on_left else 2
-		fighter.position = Vector2(-slot.x if on_left else slot.x, slot.y)
-		fighter.facing = Vector2.RIGHT if on_left else Vector2.LEFT
-		fighters.append(fighter)
-
-	BandSetup.apply_stats(fighters, config)
-	for fighter in fighters:
-		parent.add_child(fighter)
-		if nav_map.is_valid():
-			fighter.navigation.agent.set_navigation_map(nav_map)
+func observe(team_id: int) -> void:
+	fighters.assign(GameState.get_team(team_id))
+	for i: int in fighters.size():
+		var fighter := fighters[i]
+		var ai := fighter.get_controller() as AIController
+		if ai == null or ai.agent == null:
+			return
 		initial_hp += fighter.health.pool.get_current()
-		var agent := (fighter.get_controller() as AIController).agent
-		agents.append(agent)
-		agent.plan_changed.connect(_on_plan_changed)
-	if config.form_squads:
-		squads = BandSetup.assign_squads(fighters, config.squad_size)
+		agents.append(ai.agent)
+		ai.agent.plan_changed.connect(_on_plan_changed)
+		var order := ai.get_order()
+		if order == null:
+			leaders += 1
+			leader_slots.append(i + 1)
+		elif order is EscortOrder:
+			leader_slots.append(fighters.find((order as EscortOrder).vip) + 1)
+		else:
+			return
 
 
-func matches_setup(profile: Vector3, with_squads: bool) -> bool:
-	if fighters.size() != SIZE or squads.size() != (2 if with_squads else 0):
+func matches_setup(profile: Vector3, knowledge: GangKnowledge) -> bool:
+	if agents.size() != SIZE or leaders != 2 or knowledge == null:
+		return false
+	if leader_slots != PackedInt32Array([1, 1, 1, 4, 4, 4]):
 		return false
 	for i: int in fighters.size():
 		var body := fighters[i]
 		var stats := body.stats
 		if Vector3(stats.aggression, stats.fear, stats.loyalty) != profile:
 			return false
+		if body.is_captain != (i == 0) or stats.comms_range != (700.0 if i == 0 else 380.0):
+			return false
 		if agents[i].goals.size() != 7 or agents[i].actions.size() != 8:
 			return false
+		if agents[i].blackboard.gang_knowledge != knowledge:
+			return false
 		var order := (body.get_controller() as AIController).get_order()
-		if with_squads and i % 3 != 0:
-			if not order is EscortOrder or (order as EscortOrder).vip != fighters[i - i % 3]:
-				return false
-		elif order != null:
+		if (order == null) != (leader_slots[i] == i + 1):
 			return false
 	return true
 
@@ -61,27 +63,23 @@ func matches_setup(profile: Vector3, with_squads: bool) -> bool:
 func sample() -> void:
 	alive = 0
 	for i: int in fighters.size():
-		if fighters[i].is_alive():
-			alive += 1
-			alive_ticks += 1
-			if agents[i].get_current_goal() is SurviveGoal:
-				survive_ticks += 1
-	for squad: Array in squads:
-		var leader: Character = squad[0]
-		if not leader.is_alive():
+		var fighter := fighters[i]
+		if not fighter.is_alive():
 			continue
-		for i: int in range(1, squad.size()):
-			var escort: Character = squad[i]
-			if escort.is_alive():
-				escort_distance_sum += escort.global_position.distance_to(leader.global_position)
-				escort_samples += 1
+		alive += 1
+		alive_ticks += 1
+		if agents[i].get_current_goal() is SurviveGoal:
+			survive_ticks += 1
+		var leader := fighters[leader_slots[i] - 1]
+		if fighter != leader and leader.is_alive():
+			escort_distance_sum += fighter.global_position.distance_to(leader.global_position)
+			escort_samples += 1
 
 
 func leaders_alive() -> int:
 	var count := 0
-	for squad: Array in squads:
-		var leader: Character = squad[0]
-		if leader.is_alive():
+	for i: int in fighters.size():
+		if leader_slots[i] == i + 1 and fighters[i].is_alive():
 			count += 1
 	return count
 

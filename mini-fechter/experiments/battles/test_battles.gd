@@ -3,12 +3,14 @@ extends GutTest
 ## Instructions, output fields and sampling definitions: documentation/experiments/BATTLES.md.
 
 const Protocol := preload("res://experiments/battles/protocol.gd")
+const MatchLevel := preload("res://experiments/battles/match_level.gd")
 const Band := preload("res://experiments/battles/band.gd")
 const HALF_ARENA := Vector2(320, 240)
 const WALL := 24.0
 const SMOKE := [0, 1, 100, 101, 200, 250, 304]
 const AVOIDANCE_THREADS := "navigation/avoidance/thread_model/avoidance_use_multiple_threads"
 
+var _region: NavigationRegion2D
 var _navigation_map: RID
 var _previous_threading: bool
 
@@ -42,7 +44,8 @@ func test_simulate_battles() -> void:
 	if starts == null:
 		fail_test("Cannot create start log: " + error_string(FileAccess.get_open_error()))
 		return
-	starts.store_line("seed,slot,x_left,y_left,x_right,y_right")
+	starts.store_line("seed,slot,x_left,y_left,x_right,y_right," \
+			+ "leader_slot_left,leader_slot_right,is_captain_left,is_captain_right")
 	file.store_line(Protocol.HEADER)
 	var completed := 0
 	for index: int in Protocol.TOTAL:
@@ -93,6 +96,7 @@ func _prepare_arena(arena: Node2D) -> bool:
 	]))
 	mesh.add_polygon(PackedInt32Array([0, 1, 2, 3]))
 	var region := NavigationRegion2D.new()
+	_region = region
 	region.navigation_polygon = mesh
 	arena.add_child(region)
 	# Keep avoidance enabled, but serialize its scheduling on this dedicated
@@ -129,44 +133,39 @@ func _wall(boundary: StaticBody2D, at: Vector2, dimensions: Vector2) -> void:
 	boundary.add_child(collider)
 
 
-func _slots(battle_seed: int) -> PackedVector2Array:
-	# Symmetric two-triangle formation. Independent RNG to avoid changing
-	# the game's seeded perception and thought offsets when drawing slots.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = battle_seed ^ 0x5EED1234
-	var slots := PackedVector2Array()
-	for center: float in [-72.0, 72.0]:
-		for offset: Vector2 in [Vector2(80, 0), Vector2(120, -44), Vector2(120, 44)]:
-			var jitter := Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6))
-			slots.append(Vector2(0, center) + offset + jitter)
-	return slots
-
-
 func _run_battle(arena: Node2D, spec: Protocol, starts: FileAccess) -> PackedStringArray:
 	GameState.reset()
-	var participants := Node2D.new()
+	var participants := MatchLevel.new()
+	participants.navigation_region = _region
 	arena.add_child(participants)
-	var slots := _slots(spec.battle_seed)
+	if not participants.prepare_street(spec.battle_seed):
+		participants.queue_free()
+		return PackedStringArray()
 	seed(spec.battle_seed)
 	# Keep physical processing order fixed; vary which profile is on the left.
+	var left_profile := spec.profile_a if spec.a_on_left else spec.profile_b
+	var right_profile := spec.profile_b if spec.a_on_left else spec.profile_a
+	participants.spawn_enemy(0, left_profile)
+	participants.spawn_enemy(1, right_profile)
 	var left := Band.new()
 	var right := Band.new()
-	left.spawn(participants, true, spec.config(spec.a_on_left), slots, _navigation_map)
-	right.spawn(participants, false, spec.config(not spec.a_on_left), slots, _navigation_map)
+	left.observe(0)
+	right.observe(1)
+	if not left.matches_setup(left_profile, participants.get_gang_knowledge(0)) \
+			or not right.matches_setup(right_profile, participants.get_gang_knowledge(1)):
+		participants.queue_free()
+		return PackedStringArray()
 	for i: int in Band.SIZE:
 		var l := left.fighters[i].global_position
 		var r := right.fighters[i].global_position
 		starts.store_csv_line(PackedStringArray([
 			str(spec.battle_seed), str(i + 1), "%.9f" % l.x, "%.9f" % l.y,
 			"%.9f" % r.x, "%.9f" % r.y,
+			str(left.leader_slots[i]), str(right.leader_slots[i]),
+			str(int(left.fighters[i].is_captain)), str(int(right.fighters[i].is_captain)),
 		]))
 	var a := left if spec.a_on_left else right
 	var b := right if spec.a_on_left else left
-	var with_squads := spec.experiment == "loyalty"
-	if not a.matches_setup(spec.profile_a, with_squads) \
-			or not b.matches_setup(spec.profile_b, with_squads):
-		participants.queue_free()
-		return PackedStringArray()
 	GameState.start_match()
 	var limit := Protocol.TIMEOUT_SECONDS * Protocol.HZ
 	var result := PackedStringArray()
@@ -198,7 +197,7 @@ func _row(spec: Protocol, a: Band, b: Band, winner: String, ticks: int) -> Packe
 		winner, "%.6f" % (float(ticks) / Protocol.HZ), str(a.alive), str(b.alive),
 		"%.6f" % a.hp_percent(), "%.6f" % b.hp_percent(), str(a.plans), str(b.plans),
 		str(a.survive_plans), str(b.survive_plans), str(a.alive_ticks), str(b.alive_ticks),
-		str(a.survive_ticks), str(b.survive_ticks), str(a.squads.size()), str(b.squads.size()),
+		str(a.survive_ticks), str(b.survive_ticks), str(a.leaders), str(b.leaders),
 		str(a.leaders_alive()), str(b.leaders_alive()),
 		"%.6f" % a.escort_distance_sum, "%.6f" % b.escort_distance_sum,
 		str(a.escort_samples), str(b.escort_samples),
