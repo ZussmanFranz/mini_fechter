@@ -1,4 +1,4 @@
-# Rozdział 6. Wpływ przesunięcia fazy na pracę planera GOAP
+# Wpływ przesunięcia fazy na pracę planera GOAP
 
 Badanie porównuje zmianę harmonogramu przy **tej samej liczbie wywołań**
 `GoapPlanner.plan_best`. Nie jest to pomiar zwykłej walki ani liczby klatek

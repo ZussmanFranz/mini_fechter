@@ -1,4 +1,4 @@
-# Od pomiarów do rozdziałów 6 i 7
+# Przekazanie danych do dokumentacji
 
 Wyniki w rozdziale 6 pochodzą z renderowanego testu obciążenia, a w rozdziale 7
 z osobnych symulacji bez renderowania. Nie należy mieszać FPS z pierwszego testu

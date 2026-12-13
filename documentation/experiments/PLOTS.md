@@ -1,4 +1,4 @@
-# Wykresy do rozdziałów 6 i 7
+# Wykresy
 
 Uruchom w katalogu głównym repozytorium. Wymagania: Python 3.10 lub nowszy,
 Pycairo (na Arch Linux: `python-cairo`) i lokalny krój Arial rozpoznawany przez

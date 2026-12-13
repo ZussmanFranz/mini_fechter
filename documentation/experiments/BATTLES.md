@@ -1,4 +1,4 @@
-# Symulacje 6 na 6 — rozdział 7
+# Symulacje 6 na 6
 
 Seria mierzy zachowanie rzeczywistych postaci `fighter.tscn`, z kontrolerem AI,
 percepcją, unikaniem kolizji, GOAP, walką i obsługą rozkazów. Nie zastępuje bitwy
