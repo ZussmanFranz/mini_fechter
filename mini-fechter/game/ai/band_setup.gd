@@ -38,6 +38,7 @@ static func apply_stats(members: Array[Character], config: BandConfig,
 		var member := members[i]
 		if not is_instance_valid(member):
 			continue
+		member.color_index = config.color_index
 		var is_leader := i == 0 and config.promote_leader_to_captain
 		if is_leader:
 			member.is_captain = true

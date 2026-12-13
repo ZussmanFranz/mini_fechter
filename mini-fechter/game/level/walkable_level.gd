@@ -4,9 +4,7 @@ extends Level
 
 const CAPTAIN := preload("res://game/characters/captain.tscn")
 const FIGHTER := preload("res://game/characters/fighter.tscn")
-## Base stats for AI enemy captains when enemy_band.captain_stats is not set.
-## Adjust path if captain_stats.tres lives in a subfolder.
-const CAPTAIN_STATS: Resource = preload("res://data/characters/captain_stats.tres")
+const CAPTAIN_STATS: CharacterStats = preload("res://data/characters/captain_stats.tres")
 const CAPTAIN_VISIT_RADIUS := 80.0
 
 ## Camera to bind to the captain and clamp to level bounds. If left empty, a
@@ -21,6 +19,9 @@ const CAPTAIN_VISIT_RADIUS := 80.0
 @export var player_band: BandConfig
 ## Optional custom band setup for team 1 (defaults to AI captain + escort squads).
 @export var enemy_band: BandConfig
+
+## Team controlled by the player, or GameState.NO_TEAM to spectate.
+var player_team_id := 0
 
 ## Backward-compatible alias used by existing level tests.
 var spawn_captain: bool:
@@ -76,14 +77,19 @@ func _spawn_match() -> void:
 		return
 	GameState.reset()
 	_gang_knowledge.clear()
-	if street_graph != null:
-		_gang_knowledge[0] = GangKnowledge.new(street_graph, global_transform)
-		_gang_knowledge[1] = GangKnowledge.new(street_graph, global_transform)
 	var sizes := _get_team_sizes()
-	_player_captain = _spawn_team(0, start_zones[0], sizes[0], true, _resolve_player_band())
-	_spawn_team(1, start_zones[1], sizes[1], false, _resolve_enemy_band())
+	var bands: Array[BandConfig] = [_resolve_player_band(), _resolve_enemy_band()]
+	for team_id: int in bands.size():
+		if street_graph != null:
+			_gang_knowledge[team_id] = GangKnowledge.new(street_graph, global_transform)
+		var is_player := team_id == player_team_id
+		var leader := _spawn_team(team_id, start_zones[team_id], sizes[team_id],
+				is_player, bands[team_id])
+		if is_player:
+			_player_captain = leader
 	_setup_camera(_player_captain)
-	_setup_tactical_pause(_player_captain)
+	if _player_captain != null:
+		_setup_tactical_pause(_player_captain)
 	GameState.start_match()
 
 
@@ -101,7 +107,8 @@ func _resolve_enemy_band() -> BandConfig:
 		return enemy_band
 	var config := BandConfig.new()
 	config.promote_leader_to_captain = true
-	config.captain_stats = CAPTAIN_STATS as CharacterStats
+	config.color_index = 1
+	config.captain_stats = CAPTAIN_STATS
 	config.form_squads = true
 	config.squad_size = 3
 	return config
@@ -125,9 +132,9 @@ func _spawn_team(team_id: int, zone: StartZone, count: int, with_player_captain:
 		if is_player_cap:
 			character.name = "Captain"
 		elif is_enemy_cap:
-			character.name = "EnemyCaptain"
+			character.name = "Team%dCaptain" % (team_id + 1)
 		else:
-			character.name = "Ally%d" % i if team_id == 0 else "Enemy%d" % (i + 1)
+			character.name = "Team%dFighter%d" % [team_id + 1, i]
 		character.team_id = team_id
 		character.position = spawns[i]
 		character.facing = facing
@@ -158,7 +165,10 @@ func _setup_camera(target: Character) -> void:
 		add_child(camera)
 	camera.target = target
 	camera.set_bounds(global_transform * bounds)
-	camera.snap_to_target()
+	if target == null:
+		camera.position = bounds.get_center()
+	else:
+		camera.snap_to_target()
 	camera.make_current()
 
 

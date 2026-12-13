@@ -6,7 +6,7 @@ extends AgentDebugLayer
 const FRESH_COLOR := Color(0.3, 0.85, 0.4, 0.85)
 const STALE_COLOR := Color(0.95, 0.4, 0.25, 0.75)
 const TEAM_COLORS: Array[Color] = [
-	Color(0.45, 0.9, 1.0, 0.8),
+	Color(0.95, 0.75, 0.3, 0.8),
 	Color(1.0, 0.55, 0.4, 0.8),
 	Color(0.55, 0.95, 0.6, 0.8),
 	Color(0.7, 0.7, 1.0, 0.8),
@@ -33,7 +33,7 @@ func _draw_agent(character: Character, agent: GoapAgent) -> void:
 	var target := patrol.get_destination()
 	if not target.is_finite():
 		return
-	var color := TEAM_COLORS[posmod(character.team_id, TEAM_COLORS.size())]
+	var color := TEAM_COLORS[posmod(character.color_index, TEAM_COLORS.size())]
 	draw_dashed_line(character.global_position, target, color, LINE_WIDTH, DASH)
 	draw_arc(target, NODE_RADIUS + 3.0, 0.0, TAU, 16, color, LINE_WIDTH)
 

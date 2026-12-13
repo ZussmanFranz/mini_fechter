@@ -8,6 +8,11 @@ extends Resource
 ## needs its own mutable copy.
 
 
+const BEHAVIOUR_STEP := 0.05
+const MAX_AGGRESSION := 3.0
+const MAX_FEAR := 3.0
+const MAX_LOYALTY := 2.0
+
 @export_group("Movement")
 ## Top movement speed.
 @export_range(0.0, 1000.0, 1.0, "suffix:px/s") var move_speed: float = 140.0
@@ -69,12 +74,12 @@ extends Resource
 
 @export_group("Behaviour")
 ## How much this fighter wants to attack. Feeds the Kill goal's priority.
-@export_range(0.0, 3.0, 0.05) var aggression: float = 1.0
+@export_range(0.0, MAX_AGGRESSION, BEHAVIOUR_STEP) var aggression: float = 1.0
 ## How much this fighter wants to stay safe. Feeds the Survive goal's priority.
-@export_range(0.0, 3.0, 0.05) var fear: float = 1.0
+@export_range(0.0, MAX_FEAR, BEHAVIOUR_STEP) var fear: float = 1.0
 ## How strongly this fighter obeys tactical orders over personal impulses
 ## (0 = ignores orders, 1 = disciplined soldier, >1 = zealous obedience).
-@export_range(0.0, 2.0, 0.05) var loyalty: float = 1.0
+@export_range(0.0, MAX_LOYALTY, BEHAVIOUR_STEP) var loyalty: float = 1.0
 
 
 ## Willingness to press into a guard or shrug off shocks.

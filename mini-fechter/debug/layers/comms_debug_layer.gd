@@ -74,7 +74,7 @@ func _draw_range(character: Character) -> void:
 	var radius := character.comms.get_range()
 	if radius <= 0.0:
 		return
-	var color := TEAM_COLORS[posmod(character.team_id, TEAM_COLORS.size())]
+	var color := TEAM_COLORS[posmod(character.color_index, TEAM_COLORS.size())]
 	color.a = RANGE_ALPHA
 	draw_arc(character.global_position, radius, 0.0, TAU, SEGMENTS, color, RANGE_WIDTH, true)
 
