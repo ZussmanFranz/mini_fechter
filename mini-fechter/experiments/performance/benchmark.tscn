@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://experiments/performance/benchmark.gd" id="1_run"]
+
+[sub_resource type="NavigationPolygon" id="NavigationPolygon_arena"]
+vertices = PackedVector2Array(16, 16, 1904, 16, 1904, 1064, 16, 1064)
+polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3)])
+
+[node name="PlanningBenchmark" type="Node2D"]
+script = ExtResource("1_run")
+
+[node name="NavigationRegion" type="NavigationRegion2D" parent="."]
+navigation_polygon = SubResource("NavigationPolygon_arena")
