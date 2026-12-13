@@ -16,7 +16,7 @@ Kluczowym założeniem projektowym była ścisła izolacja warstwy algorytmiczne
 \begin{figure}[!htbp]
     \centering
     % TODO: Zastąpić plik images/architektura.png zaktualizowanym diagramem architektury 4-warstwowej
-    \includegraphics[width=0.75\textwidth]{images/architektura.png}
+    \includegraphics[width=0.75\textwidth,height=0.42\textheight,keepaspectratio]{images/architektura.png}
     \caption{Diagram architektury warstwowej modułu GOAP i przepływu danych w systemie (TODO: zaktualizować diagram)}
     \label{fig:architektura}
 \end{figure}
@@ -29,11 +29,10 @@ Wyodrębnienie przejrzystych struktur klasowych stanowi fundament modularności 
 \begin{figure}[!htbp]
     \centering
     % TODO: Zastąpić images/kawunia.png właściwym diagramem klas (np. images/klasy.png)
-    \includegraphics[width=0.78\textwidth]{images/kawunia.png}
+    \includegraphics[width=0.78\textwidth,height=0.42\textheight,keepaspectratio]{images/kawunia.png}
     \caption{Diagram klas rdzenia GOAP oraz warstwy agenta taktycznego (TODO: wstawić diagram klas)}
     \label{fig:klasy}
 \end{figure}
-\FloatBarrier
 
 Najważniejsze klasy systemu i ich role:
 \begin{itemize}
@@ -55,7 +54,6 @@ Każda dostępna akcja jest walidowana oraz wyceniana (\texttt{is\_valid()}, \te
     h(s) = \left\lceil \frac{\text{unmet}(s, G)}{p_{\max}} \right\rceil \cdot c_{\min},
     \label{eq:goap_heuristic}
 \end{equation}
-
 gdzie $\text{unmet}(s, G)$ oznacza liczbę faktów celu $G$ niespełnionych w stanie $s$, $p_{\max} \ge 1$ to maksymalna liczba faktów celu spełnianych jednocześnie przez pojedynczą dostępną akcję, a $c_{\min} \ge 0$ to najniższy koszt spośród wszystkich dostępnych akcji. Zwykłe zliczanie niespełnionych faktów mogłoby przeszacować koszt w sytuacji, gdy jedna akcja spełnia kilka faktów naraz; dzielenie przez $p_{\max}$ gwarantuje dopuszczalność heurystyki, dzięki czemu w nieograniczonym przeszukiwaniu pierwszy stan celu pobrany z listy otwartej wyznacza globalnie najtańszy plan.
 
 Dodatkowo zastosowano trzy mechanizmy ochronne: pomijanie akcji niezmieniających klucza stanu (eliminacja cykli), pomijanie przestarzałych wpisów w liście otwartej (gdy do tego samego stanu znaleziono już tańszą ścieżkę) oraz ograniczenia \texttt{max\_depth} (domyślnie 6 kroków) i \texttt{max\_nodes} (domyślnie 500 rozwiniętych stanów), chroniące główny wątek silnika przed zawieszeniem. W ogólnym przypadku nałożenie limitu głębokości może powodować odcięcie globalnie najtańszego planu, jeśli wymaga on większej liczby kroków niż \texttt{max\_depth}. Jeżeli istnieje alternatywna ścieżka do celu mieszcząca się w limitach \texttt{max\_depth} oraz \texttt{max\_nodes}, planer kontynuuje przeszukiwanie i zwraca najtańszy plan spośród osiągalnych w tym zakresie (ustawiając przy tym flagę \texttt{hit\_limit = true} na znak odcięcia głębszych gałęzi). Natomiast gdy w zadanym limicie głębokości nie istnieje żaden plan lub wcześniej wyczerpany zostanie limit \texttt{max\_nodes}, procedura zwraca brak planu (\texttt{is\_found = false}) z flagą \texttt{hit\_limit = true}, odróżniając przerwanie z powodu limitów od faktycznej nieosiągalności celu. Jest to świadomy kompromis inżynierski typowy dla gier czasu rzeczywistego: w projektowanym środowisku \texttt{mini\_fechter} najdłuższa możliwa sekwencja akcji wynosi 3 kroki (\texttt{Wait} $\rightarrow$ \texttt{Approach} $\rightarrow$ \texttt{Attack}), zatem limit 6 kroków zapewnia dwukrotny zapas i pełni wyłącznie funkcję bezpiecznika przed błędną konfiguracją puli akcji. Procedurę planowania pojedynczego celu przedstawiono jako Algorytm \ref{alg:goap_astar}, natomiast wybór celu najwyższego priorytetu z histerezą jako Algorytm \ref{alg:goap_plan_best}.
@@ -123,8 +121,9 @@ Dodatkowo zastosowano trzy mechanizmy ochronne: pomijanie akcji niezmieniającyc
 \end{algorithmic}
 \endgroup
 \end{algorithm}
+\clearpage
 
-\begin{algorithm}[!htbp]
+\begin{algorithm}[H]
 \caption{Wybór celu z histerezą i planowanie najlepszego planu (\texttt{GoapPlanner.plan\_best})}
 \label{alg:goap_plan_best}
 \begingroup
@@ -137,7 +136,7 @@ Dodatkowo zastosowano trzy mechanizmy ochronne: pomijanie akcji niezmieniającyc
     \If{$g.\text{is\_valid}(\alpha)$}
         \State $p \gets g.\text{get\_priority}(\alpha)$
         \If{$g = g_{\text{curr}}$}
-            \State $p \gets p + \beta$ \Comment{Histereza zapobiegająca drganiom między celami}
+            \State $p \gets p + \beta$ \Comment{Histereza zapobiegająca drganiom celów}
         \EndIf
         \State dodaj $(g, p)$ do $C$
     \EndIf
@@ -154,4 +153,5 @@ Dodatkowo zastosowano trzy mechanizmy ochronne: pomijanie akcji niezmieniającyc
 \end{algorithmic}
 \endgroup
 \end{algorithm}
-\FloatBarrier
+
+Zastosowana w Algorytmie \ref{alg:goap_plan_best} sekwencyjna weryfikacja celów w kolejności malejącego priorytetu zapewnia naturalny mechanizm awaryjny (ang. \textit{fallback}): jeżeli dla celu o najwyższej wadze nie istnieje osiągalny plan w aktualnym stanie świata (np. brak ścieżki odwrotu przy zablokowanym przejściu), planer automatycznie przechodzi do kolejnego celu z listy $C$, aż do gwarantowanego celu \texttt{IdleGoal}. Stabilne sortowanie względem pierwotnej kolejności w $\Gamma$ zapewnia pełną powtarzalność decyzji przy równych priorytetach, a łączna liczba rozwiniętych węzłów oraz flaga \texttt{hit\_limit} z kolejnych prób agregowane są w zwracanym obiekcie \texttt{GoapPlan} na potrzeby profilowania i diagnostyki.

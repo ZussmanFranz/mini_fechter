@@ -31,7 +31,6 @@ Pełny zbiór dziewięciu faktów symbolicznych wykorzystywanych przez planer ze
         \texttt{ON\_STATION} & \texttt{OrderSensor} & Cel \texttt{HoldOrderGoal} oraz \texttt{EscortOrderGoal}; efekt \texttt{HoldStationAction}. \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier
 
 \subsection{Potok sensorów (\texttt{AgentSensor})}
 W każdym cyklu myślenia \texttt{GoapAgent} tworzy świeżą instancję \texttt{WorldState} i uruchamia kolejno pięć sensorów. Kolejność w potoku ma znaczenie, ponieważ późniejsze sensory mogą korzystać z wyników zapisanych w \texttt{AgentBlackboard} przez sensory wcześniejsze.
@@ -85,7 +84,6 @@ Zamiast sztywnej maszyny trybów, decyzje agenta wyłaniają się z dynamicznej 
         \texttt{IdleGoal} & $\emptyset$ (brak wymagań) & Zawsze aktywny z najniższym priorytetem; gwarantuje zwrócenie poprawnego, pustego planu zamiast stanu „brak planu”. \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier
 
 Dla celów defensywnych (\texttt{HoldOrderGoal} i \texttt{EscortOrderGoal}) zastosowano ciągłą funkcję priorytetu zależną od dystansu $d$ do punktu zakotwiczenia: w strefie komfortu utrzymuje się bazowa waga, pomiędzy strefą komfortu a promieniem smyczy rośnie liniowo (przewyższając typową agresję), a po przekroczeniu smyczy narasta dalej wraz z premią histerezy powrotu, zapobiegając porzucaniu formacji w pogoni za odległym przeciwnikiem. Jednocześnie, jeśli znany przeciwnik wejdzie w promień ochrony posterunku lub VIP-a, priorytet powrotu ulega złagodzeniu, umożliwiając natychmiastową walkę w obronie wyznaczonej strefy.
 
@@ -111,7 +109,6 @@ Jedną z najważniejszych korzyści inżynierskich zaobserwowanych w projekcie b
         \texttt{HoldStation} & \texttt{AT\_ORDER\_POSITION} & \texttt{ON\_STATION} & Wspólna akcja dla rozkazów trwałych (\texttt{Hold}, \texttt{Escort}). Utrzymuje stanowisko i obserwuje cele; kończy się porażką przy zmianie rozkazu lub odejściu lidera. \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier
 
 Dzięki deklaratywnemu powiązaniu przez fakty \texttt{WorldState}, planer \texttt{GoapPlanner} samodzielnie komponuje nietrywialne łańcuchy zachowań bez ręcznego kodowania przejść:
 \begin{itemize}
@@ -177,12 +174,11 @@ Pierwszy wariant badania obejmuje docelową konfigurację systemu z aktywnym prz
 \begin{figure}[!htbp]
     \centering
     % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.85\textwidth]{images/wykres_wydajnosci.png}
-    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności z przesunięciem czasowym cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy włączonym rozłożeniu cykli planowania w czasie.}}
+    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/wykres_wydajnosci.png}
+    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności z przesunięciem czasowym cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy włączonym rozłożeniu cykli planowania w czasie.}}
     \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów z przesunięciem czasowym cykli planowania (TODO: wstawić wykres)}
     \label{fig:wykres_wydajnosci}
 \end{figure}
-\FloatBarrier
 
 W celu empirycznego oszacowania skuteczności tej optymalizacji przewidziano analogiczny eksperyment kontrolny przy wyłączonym przesunięciu czasowym cykli planowania (wszystkie agenty inicjowane są z zerowym przesunięciem, przez co ich cykliczne przeplanowania kumulują się w tych samych klatkach fizyki). Zestawienie pomiarów dla wariantu bez przesunięcia przewidziano w tabeli \ref{tab:wyniki_fps_no_offset}, a odpowiadający mu wykres na rys. \ref{fig:wykres_wydajnosci_no_offset}. Bezpośrednie porównanie obu wariantów pozwoli jednoznacznie ocenić wpływ rozłożenia obciążenia w czasie na stabilność klatek oraz szczytowy czas obliczeń AI.
 
@@ -205,12 +201,11 @@ W celu empirycznego oszacowania skuteczności tej optymalizacji przewidziano ana
 \begin{figure}[!htbp]
     \centering
     % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.85\textwidth]{images/wykres_wydajnosci_no_offset.png}
-    \fbox{\parbox[c][5.2cm][c]{0.85\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności bez przesunięcia czasowego cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy jednoczesnym (synchronicznym) wywoływaniu cykli planowania.}}
+    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/wykres_wydajnosci_no_offset.png}
+    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności bez przesunięcia czasowego cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy jednoczesnym (synchronicznym) wywoływaniu cykli planowania.}}
     \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów bez przesunięcia czasowego cykli planowania (TODO: wstawić wykres)}
     \label{fig:wykres_wydajnosci_no_offset}
 \end{figure}
-\FloatBarrier
 
 \section{Weryfikacja osiągnięcia założeń projektowych}
 Integralność wytworzonego oprogramowania zweryfikowano względem macierzy wymagań funkcjonalnych, niefunkcjonalnych oraz kryteriów akceptacji zdefiniowanych w rozdziale 4. Wyniki weryfikacji zebrano w tabeli \ref{tab:weryfikacja}.
@@ -232,4 +227,3 @@ Integralność wytworzonego oprogramowania zweryfikowano względem macierzy wyma
         WN2 & KA4 & Weryfikacja w scenach testowych oraz zaplanowane formalne pomiary profilujące (tabele \ref{tab:wyniki_fps} i \ref{tab:wyniki_fps_no_offset}). & TODO \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier

@@ -77,6 +77,24 @@
 % Zapobieganie wystawaniu długich identyfikatorów \texttt{} poza prawy margines
 \setlength{\emergencystretch}{2em}
 
+% Lepsze opływanie figur, tabel i algorytmów przez tekst (eliminacja dużych pustych obszarów)
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.65}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 4pt minus 3pt}
+\setlength{\floatsep}{10pt plus 3pt minus 2pt}
+\setlength{\intextsep}{10pt plus 3pt minus 2pt}
+\raggedbottom
+
+% Wyrównanie stron z samymi obiektami pływającymi do górnego marginesu
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+
 % Część właściwa pracy
 \begin{document}
 
