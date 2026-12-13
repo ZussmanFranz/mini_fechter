@@ -8,7 +8,7 @@ extends Node2D
 ## frame. One-off events (strike, hit, damage, death) arrive through signals.
 ## Never changes the character: gameplay keeps working if this node is removed.
 
-## Colors indexed by team_id.
+## Palette shared with the pre-match menu.
 const TEAM_COLORS: Array[Color] = [
 	Color("b5894a"),
 	Color("8c3b2e"),
@@ -202,4 +202,4 @@ func _on_combat_attack_struck(attack: AttackData, _targets: Array[Character]) ->
 # === Private ===
 
 func _get_team_color() -> Color:
-	return TEAM_COLORS[posmod(character.team_id, TEAM_COLORS.size())]
+	return TEAM_COLORS[posmod(character.color_index, TEAM_COLORS.size())]

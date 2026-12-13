@@ -70,11 +70,13 @@ position = Vector2(87, 113)
 [node name="Fighter" parent="NavigationRegion" unique_id=731614059 instance=ExtResource("7_1fw7v")]
 position = Vector2(237, 422)
 team_id = 1
+color_index = 1
 corpse_collision_mask = 1
 
 [node name="Fighter2" parent="NavigationRegion" unique_id=1812759185 instance=ExtResource("7_1fw7v")]
 position = Vector2(383, 63)
 team_id = 2
+color_index = 2
 corpse_collision_mask = 1
 
 [node name="Fighter3" parent="NavigationRegion" unique_id=185333205 instance=ExtResource("7_1fw7v")]
@@ -90,6 +92,7 @@ corpse_collision_mask = 1
 [node name="Fighter5" parent="NavigationRegion" unique_id=243694956 instance=ExtResource("7_1fw7v")]
 position = Vector2(432, 426)
 team_id = 1
+color_index = 1
 corpse_collision_mask = 1
 
 [node name="Sparring Bot" parent="NavigationRegion" unique_id=1897889331 instance=ExtResource("6_v56n0")]
@@ -101,6 +104,7 @@ position = Vector2(1010, 184)
 [node name="Fighter7" parent="NavigationRegion" unique_id=1478355816 instance=ExtResource("7_1fw7v")]
 position = Vector2(1019, 354)
 team_id = 1
+color_index = 1
 
 [node name="MatchResult" parent="." unique_id=1775133293 instance=ExtResource("4_result")]
 

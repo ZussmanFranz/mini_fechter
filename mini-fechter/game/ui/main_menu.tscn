@@ -1,0 +1,127 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://game/ui/main_menu.gd" id="1_menu"]
+
+[sub_resource type="StyleBoxFlat" id="Button"]
+bg_color = Color(0.203922, 0.211765, 0.192157, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Hover"]
+bg_color = Color(0.286275, 0.290196, 0.250980, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Pressed"]
+bg_color = Color(0.894118, 0.745098, 0.505882, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="Track"]
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+bg_color = Color(0.282353, 0.290196, 0.266667, 1)
+
+[sub_resource type="StyleBoxFlat" id="Fill"]
+bg_color = Color(0.894118, 0.745098, 0.505882, 1)
+
+[sub_resource type="Theme" id="MenuTheme"]
+default_font_size = 26
+Button/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+Button/colors/font_hover_pressed_color = Color(0.129412, 0.121569, 0.101961, 1)
+Button/colors/font_pressed_color = Color(0.129412, 0.121569, 0.101961, 1)
+Button/styles/normal = SubResource("Button")
+Button/styles/hover = SubResource("Hover")
+Button/styles/pressed = SubResource("Pressed")
+Button/styles/hover_pressed = SubResource("Pressed")
+HSlider/styles/slider = SubResource("Track")
+HSlider/styles/grabber_area = SubResource("Fill")
+HSlider/styles/grabber_area_highlight = SubResource("Fill")
+Label/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+HBoxContainer/constants/separation = 12
+VBoxContainer/constants/separation = 24
+
+[node name="MainMenu" type="Node"]
+process_mode = 3
+script = ExtResource("1_menu")
+
+[node name="Menu" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = SubResource("MenuTheme")
+color = Color(0.105882, 0.113725, 0.105882, 1)
+
+[node name="Center" type="CenterContainer" parent="Menu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Main" type="VBoxContainer" parent="Menu/Center"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Menu/Center/Main"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 84
+text = "Mini Fechter"
+horizontal_alignment = 1
+
+[node name="Play" type="Button" parent="Menu/Center/Main"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 68)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Play"
+
+[node name="Exit" type="Button" parent="Menu/Center/Main"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 68)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Exit"
+
+[node name="Setup" type="VBoxContainer" parent="Menu/Center"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Menu/Center/Setup"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 52
+text = "Battle setup"
+horizontal_alignment = 1
+
+[node name="Bands" type="GridContainer" parent="Menu/Center/Setup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 44
+theme_override_constants/v_separation = 18
+columns = 3
+
+[node name="Actions" type="HBoxContainer" parent="Menu/Center/Setup"]
+layout_mode = 2
+alignment = 1
+
+[node name="Start" type="Button" parent="Menu/Center/Setup/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(224, 64)
+layout_mode = 2
+text = "Start"
+
+[node name="Back" type="Button" parent="Menu/Center/Setup/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(224, 64)
+layout_mode = 2
+text = "Back"

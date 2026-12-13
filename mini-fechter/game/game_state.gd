@@ -32,11 +32,6 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"ui_cancel"):
-		# TODO: open a pause menu instead of quitting directly.
-		get_viewport().set_input_as_handled()
-		get_tree().quit()
-		return
 	if event.is_action_pressed(&"tactical_pause") and match_state == MatchState.RUNNING:
 		set_tactical_pause(not is_tactical_paused)
 

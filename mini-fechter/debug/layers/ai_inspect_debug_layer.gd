@@ -44,7 +44,7 @@ func _find_hovered() -> Character:
 func _draw_panel(character: Character, agent: GoapAgent) -> void:
 	var lines: Array[String] = []
 	var colors: Array[Color] = []
-	_add(lines, colors, "%s (team %d)" % [character.name, character.team_id], HEADER_COLOR)
+	_add(lines, colors, "%s (team %d)" % [character.name, character.team_id + 1], HEADER_COLOR)
 	var plan := agent.get_plan()
 	var plan_text := "no plan"
 	if plan != null and plan.is_found:

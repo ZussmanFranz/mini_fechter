@@ -24,6 +24,7 @@ signal hit_received(hit: HitData, outcome: HitOutcome)
 
 @export var stats: CharacterStats
 @export var team_id: int = 0
+@export var color_index: int = 0
 ## True for a band's captain (player captain or enemy band leader).
 @export var is_captain: bool = false
 ## Controller placed in the editor. Must be a child of this character.
