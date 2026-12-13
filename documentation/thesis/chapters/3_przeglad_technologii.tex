@@ -16,6 +16,44 @@ Zgodnie z dobrymi praktykami zapewnienia kontroli wersji oraz jakości w zespoł
 \end{itemize}
 
 \section{Istniejące rozwiązania GOAP w publicznych repozytoriach}
-Podczas weryfikacji aktualnego stanu rozwiązań przeanalizowano repozytoria oraz pakiety tworzone przez społeczność (w tym repozytoria udostępniane na platformie GitHub) \cite{github_docs}. W kontekście implementacji GOAP dla silników otwartych ujawnia się brak przejrzystych i jednocześnie nietrywialnych rozwiązań referencyjnych. Istniejące moduły dostarczane są najczęściej jako rozbudowane wtyczki integrujące się głęboko z edytorem, co wymaga od twórcy opanowania zewnętrznego interfejsu programowania aplikacji API (ang. \textit{application programming interface}), albo jako skrajnie uproszczone przykłady o zaledwie kilku akcjach.
+W celu określenia aktualnego stanu dostępnych implementacji algorytmu GOAP przeprowadzono systematyczny przegląd otwartoźródłowych repozytoriów w serwisie GitHub oraz w oficjalnej bibliotece zasobów \textit{Godot Asset Library}. Wyszukiwanie obejmowało frazy kluczowe \texttt{goap}, \texttt{godot goap} oraz \texttt{goal oriented action planning}, z zawężeniem do projektów udostępniających pełny kod źródłowy planera.
 
-Zauważalny jest silny deficyt implementacji szkoleniowych, które zamiast jedynie dostarczać kod, oferowałyby odizolowany, czysty planer powiązany z realistycznym, złożonym środowiskiem testowym oraz gotową warstwą diagnostyczną. Taka piaskownica pozwala na walidację zachowania agentów w warunkach dynamicznej walki i niepełnej informacji bez wymuszania na twórcy programowania wizualizacji od zera. Odpowiedzią na opisaną lukę jest właśnie opracowany projekt autorski.
+Wybrane reprezentatywne rozwiązania oceniono według czterech jednolitych kryteriów inżynierskich:
+\begin{enumerate}
+    \item \textbf{Izolacja rdzenia planera i prostota API} -- stopień oddzielenia logiki wyszukiwania planu od drzewa sceny i konkretnego silnika gry oraz próg wejścia wynikający z konieczności nauki zewnętrznego interfejsu programowania aplikacji API (ang. \textit{application programming interface}).
+    \item \textbf{Złożoność scenariusza demonstracyjnego} -- czy projekt wykracza poza pojedynczego agenta z kilkoma statycznymi akcjami i obejmuje dynamiczną walkę, wiele konkurujących celów oraz niepełną informację o świecie.
+    \item \textbf{Narzędzia diagnostyczne} -- dostępność wizualizacji planów, faktów stanu świata i przyczyn przeplanowania w czasie rzeczywistym.
+    \item \textbf{Przystosowanie do ekosystemu Godot 4.x} -- zgodność ze współczesną wersją silnika oraz obecność testów automatycznych weryfikujących poprawność planera.
+\end{enumerate}
+
+Do szczegółowej analizy wybrano cztery rozpoznawalne repozytoria reprezentujące główne klasy rozwiązań spotykanych w praktyce:
+\begin{itemize}
+    \item \textbf{\texttt{viniciusgerevini/godot-goap}} \cite{repo_godot_goap} -- jeden z najbardziej znanych otwartych przykładów GOAP napisanych w języku GDScript dla silnika Godot (pierwotnie gałąź 3.x). Projekt prezentuje prostą scenę 2D z kilkoma akcjami (zbieranie drewna, rozpalanie ogniska, reakcja na przeciwnika), dzięki czemu dobrze wprowadza w podstawy koncepcji, lecz pozostaje ograniczony do niewielkiej, statycznej puli zachowań bez rozbudowanej percepcji, wieloagentowej walki, testów automatycznych oraz wielowarstwowej diagnostyki.
+    \item \textbf{\texttt{stolk/GPGOAP}} \cite{repo_gpgoap} -- klasyczna, minimalistyczna biblioteka ogólnego przeznaczenia w języku C implementująca algorytm planowania A*. Zapewnia czystą separację rdzenia od logiki gry, jednak stanowi wyłącznie niskopoziomowy moduł obliczeniowy pozbawiony środowiska symulacyjnego, fizyki 2D i warstwy wizualizacji decyzji.
+    \item \textbf{\texttt{sploreg/goap}} \cite{repo_sploreg_goap} -- szeroko cytowana implementacja referencyjna wzorca z pracy J. Orkina \cite{orkin_goap} dla silnika Unity (język C\#), łącząca prostą maszynę stanów z planerem GOAP. Ma charakter szkoleniowy i opiera się na podstawowym scenariuszu zbierania surowców; jest przy tym powiązana z API Unity i nie zawiera rozbudowanej nakładki diagnostycznej czasu rzeczywistego.
+    \item \textbf{\texttt{crashkonijn/GOAP}} \cite{repo_crashkonijn_goap} -- rozbudowany, produkcyjny szkielet GOAP dla silnika Unity (C\#), oferujący zaawansowaną integrację z edytorem, wielowątkowe planowanie oraz własne narzędzia podglądu grafu zależności. Rozwiązanie to ilustruje przeciwległy biegun projektowy: zapewnia duże możliwości produkcyjne, lecz wiąże się z wysokim progiem wejścia, koniecznością opanowania obszernego zewnętrznego API oraz ścisłym uzależnieniem od ekosystemu Unity.
+\end{itemize}
+
+Syntetyczne porównanie przeanalizowanych repozytoriów z rozwiązaniem autorskim przedstawiono w tabeli \ref{tab:przeglad_repo}.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Porównanie wybranych publicznych implementacji GOAP z projektem autorskim}
+    \label{tab:przeglad_repo}
+    \footnotesize\linespread{1.0}\selectfont
+    \renewcommand{\arraystretch}{1.15}
+    \begin{tabularx}{\textwidth}{|p{2.9cm}|p{2.1cm}|X|X|}
+        \hline
+        \textbf{Repozytorium} & \textbf{Silnik / język} & \textbf{Architektura i izolacja rdzenia} & \textbf{Środowisko testowe i diagnostyka} \\ \hline
+        \texttt{godot-goap} \cite{repo_godot_goap} & Godot (3.x) / GDScript & Prosty przykład dydaktyczny o kilku akcjach; kod agenta powiązany ze sceną demo. & Podstawowa scena 2D; brak wielowarstwowej diagnostyki i zestawu testów automatycznych. \\ \hline
+        \texttt{GPGOAP} \cite{repo_gpgoap} & Niezależne / C & Czysta, odizolowana biblioteka planera A* bez zależności od silnika gry. & Brak warstwy graficznej, fizyki 2D oraz wizualizacji w czasie rzeczywistym (wyjście tekstowe). \\ \hline
+        \texttt{sploreg/goap} \cite{repo_sploreg_goap} & Unity / C\# & Referencyjny wzorzec (FSM + GOAP) o prostym API, powiązany z obiektami Unity. & Prosta scena zbierania zasobów; brak rozbudowanego podglądu faktów i przeplanowań. \\ \hline
+        \texttt{crashkonijn/\allowbreak GOAP} \cite{repo_crashkonijn_goap} & Unity / C\# & Rozbudowana wtyczka produkcyjna integrująca się głęboko z edytorem i własnym API. & Zaawansowany podgląd grafu w edytorze Unity; wysoki próg wejścia, brak wsparcia Godot. \\ \hline
+        \texttt{mini\_fechter} (autorski) \cite{mini_fechter_repo} & Godot 4.x / GDScript & Odizolowany rdzeń (\texttt{core/\allowbreak goap/}) bez zależności od sceny i silnika fizyki. & Prototyp taktyczny 2D (walka, percepcja, rozkazy) oraz 14-warstwowy tryb deweloperski. \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+Przeprowadzona analiza wskazuje, że w kontekście silników otwartoźródłowych wciąż brakuje przejrzystych i jednocześnie nietrywialnych rozwiązań referencyjnych. Istniejące moduły dostarczane są najczęściej albo jako rozbudowane wtyczki narzucające naukę złożonego zewnętrznego API (jak w przypadku \texttt{crashkonijn/GOAP}), albo jako skrajnie uproszczone przykłady o zaledwie kilku akcjach (jak \texttt{godot-goap} czy \texttt{sploreg/goap}), bądź też jako czyste biblioteki pozbawione środowiska wizualnego (jak \texttt{GPGOAP}).
+
+Zauważalny jest tym samym wyraźny deficyt implementacji szkoleniowych dla Godot 4.x, które łączyłyby odizolowany, czysty planer z realistycznym, złożonym środowiskiem testowym, pokryciem testami jednostkowymi oraz gotową warstwą diagnostyczną. Taka piaskownica pozwala na walidację zachowania agentów w warunkach dynamicznej walki i niepełnej informacji bez wymuszania na twórcy programowania wizualizacji od zera. Odpowiedzią na opisaną lukę jest właśnie opracowany projekt autorski.
