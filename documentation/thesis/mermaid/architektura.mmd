@@ -1,0 +1,73 @@
+flowchart TB
+    %% ==================== WARSTWA 4 ====================
+    subgraph L4 ["4. Warstwa diagnostyki i interakcji (debug/, game/ui/)"]
+        direction LR
+        DBG["DebugOverlay<br/>(14 warstw DebugLayer / AgentDebugLayer)"]
+        TPC["TacticalPauseController<br/>(pauza taktyczna, wydawanie rozkazów)"]
+    end
+
+    %% ==================== WARSTWA 3 ====================
+    subgraph L3 ["3. Warstwa postaci i środowiska (game/characters/, game/level/)"]
+        direction TB
+        CHAR["Character (CharacterBody2D)<br/>AIController / PlayerController"]
+        subgraph COMP ["Komponenty postaci i topologia poziomu"]
+            direction LR
+            PERC["PerceptionComponent, CommsComponent<br/>(linia widoczności LOS, pamięć, komunikacja)"]
+            STAT["CombatComponent,<br/>HealthComponent, StaminaComponent"]
+            EXEC["NavigationComponent (NavMesh),<br/>LocomotionComponent"]
+            MAP["StreetGraph<br/>(graf ulic poziomu)"]
+        end
+    end
+
+    %% ==================== WARSTWA 2 ====================
+    subgraph L2 ["2. Warstwa decyzyjna domeny (game/ai/)"]
+        direction TB
+        SENS["Potok 5 sensorów (AgentSensor)<br/>Target → Combat → Danger → Patrol → Order"]
+        BB["AgentBlackboard<br/>(target, threats, risk, hit_shock,<br/>Order, GangKnowledge)"]
+        AGENT["GoapAgent<br/>(cykl think_interval, histereza, dziennik przeplanowań)"]
+        DOM["Definicje i konfiguracja domeny<br/>7× GoapGoal · 8× GoapAction · 3× Order<br/>AgentTuning (Resource) · Facts (9 faktów bool)"]
+    end
+
+    %% ==================== WARSTWA 1 ====================
+    subgraph L1 ["1. Rdzeń GOAP — niezależny od gry i sceny (core/goap/)"]
+        direction LR
+        WS["WorldState<br/>(słownik faktów StringName → Variant,<br/>kanoniczny klucz stanu)"]
+        PLANNER["GoapPlanner<br/>(przeszukiwanie A*, plan_best)"]
+        PLAN["GoapPlan<br/>(sekwencja GoapAction, koszt, metryki)"]
+    end
+
+    %% === Przepływ danych w cyklu decyzyjnym ===
+    PERC -->|"lokalna percepcja<br/>"| SENS
+    STAT -->|"HP, wytrzymałość,<br/>stan gardy/ciosu"| SENS
+    MAP -.->|"węzły ulic<br/>(współdzielony patrol)"| BB
+
+    SENS -->|"nowa instancja z 9 faktami"| WS
+    SENS -->|"dane ciągłe i referencje"| BB
+
+    WS -->|"stan początkowy s₀"| PLANNER
+    BB <-->|"odczyt kontekstu /<br/>aktualizacja stanu"| AGENT
+    DOM -->|"cele, akcje, progi i klucze<br/>(is_valid, get_cost)"| PLANNER
+    AGENT -->|"zlecenie plan_best()"| PLANNER
+    PLANNER -->|"najtańszy plan"| PLAN
+    PLAN -->|"wykonanie krok po kroku"| AGENT
+
+    AGENT -->|"intencje ruchu i celowania<br/>(move_to, look_target)"| EXEC
+    AGENT -->|"intencje walki<br/>(try_attack, set_guarding)"| STAT
+    CHAR --- COMP
+    CHAR -->|"AIController.tick(delta)"| AGENT
+
+    %% === Warstwa 4: tylko odczyt i wstrzykiwanie rozkazów ===
+    TPC -->|"AIController.set_order()<br/>(Hold / Attack / Escort)"| BB
+    AGENT -.->|"odczyt diagnostyczny<br/>(read-only)"| DBG
+    PERC -.->|"wizualizacja LOS / pamięci<br/>(read-only)"| DBG
+
+    %% === Style ===
+    classDef core fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111;
+    classDef domain fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111;
+    classDef game fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111;
+    classDef ui fill:#f3e8ff,stroke:#7e22ce,stroke-width:1.5px,color:#111;
+
+    class WS,PLANNER,PLAN core;
+    class SENS,BB,AGENT,DOM domain;
+    class CHAR,PERC,STAT,EXEC,MAP game;
+    class DBG,TPC ui;
