@@ -1,7 +1,7 @@
 \chapter{Implementacja, testowanie, weryfikacja i walidacja (Yauheni Pyryeu)}
 \label{chap:impl_test}
 
-Niniejszy rozdział szczegółowo omawia implementację modułu GOAP w środowisku demonstracyjnym \texttt{mini\_fechter}: przestrzeń faktów symbolicznych, architekturę sensorów, celów i akcji, zasadę informacyjnej izolacji agenta, cykl wykonawczy \texttt{GoapAgent}, mechanizmy rozkładu obciążenia obliczeniowego w czasie, warstwowy tryb deweloperski oraz zautomatyzowane testy w szkielecie GUT. W końcowej części przedstawiono stanowisko do pomiarów wydajności wraz z wynikami pomiarów, analizą wykresową oraz weryfikacją macierzy wymagań z rozdziału 4.
+Niniejszy rozdział szczegółowo omawia implementację modułu GOAP w środowisku demonstracyjnym \texttt{mini\_fechter}: przestrzeń faktów symbolicznych, architekturę sensorów, celów i akcji, zasadę informacyjnej izolacji agenta, cykl wykonawczy \texttt{GoapAgent}, mechanizmy rozkładu obciążenia obliczeniowego w czasie, warstwowy tryb deweloperski oraz zautomatyzowane testy w szkielecie GUT. W końcowej części przedstawiono środowisko testowe i metodykę pomiarów wydajności, ich wyniki wraz z analizą graficzną oraz weryfikację macierzy wymagań z rozdziału 4.
 
 \section{Szczegóły implementacji modułu GOAP}
 Implementacja w języku GDScript (Godot Engine 4.x \cite{godot_engine}) została zorganizowana z zachowaniem ścisłej separacji warstw. Rdzeń algorytmu (\texttt{core/goap/}) nie posiada żadnych zależności od klas gry ani drzewa sceny, natomiast warstwa domeny (\texttt{game/ai/}) dostarcza konkretny zestaw sensorów, celów, akcji i rozkazów taktycznych.
