@@ -24,8 +24,7 @@ The project separates the A* planning core from all game and scene dependencies,
 | `LMB` | Attack |
 | `RMB` | Block |
 
-<!-- TODO: create a gif -->
-![Movement and Combat](media/controls_combat.gif)
+![Movement and Combat](media/fight.gif)
 
 ---
 
@@ -41,8 +40,7 @@ Pause the simulation to command nearby allies within voice range.
 | `Alt` + `LMB` | Inverse selection / deselect |
 | `RMB` | Cancel active order |
 
-<!-- TODO: create a gif -->
-![Tactical Pause and Orders](media/controls_tactical_pause.gif)
+![Tactical Pause and Orders](media/tactical_pause.gif)
 
 ---
 
@@ -56,8 +54,7 @@ Inspect AI decision-making in real time or step-by-step during tactical pause.
 | `LMB` on layer toggles | Enable / disable individual diagnostic layers (plans, facts, risk, targets, perception, comms, paths) |
 | Hover cursor over an agent | Open the live inspector (blackboard, world facts, replan history) when the inspect layer is active |
 
-<!-- TODO: create a gif -->
-![Debug Overlay](media/controls_debug.gif)
+![Debug Overlay](media/debug.gif)
 
 ---
 
