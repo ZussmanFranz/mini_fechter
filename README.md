@@ -12,6 +12,14 @@ The project separates the A* planning core from all game and scene dependencies,
 - **Tactical Pause & Orders** - Pause at any moment to select squadmates and issue `Hold`, `Attack`, or `Escort` orders, then watch the planner adapt immediately.
 - **Automated Test Suite** - Unit and integration tests built with [GUT (Godot Unit Test)](https://gut.readthedocs.io/).
 
+## Pre-built Binaries
+
+Download the latest standalone build for **Windows** or **Linux** (`x86_64`) from the [Releases](https://github.com/ZussmanFranz/mini_fechter/releases/latest) page.
+
+- **Windows:** extract the `mini-fechter-windows-x86_64.zip` archive and run `MiniFechter.exe`.
+- **Linux:** extract the `mini-fechter-linux-x86_64.tar.gz` archive and run `MiniFechter.x86_64`.
+
+
 ---
 
 ## Controls
