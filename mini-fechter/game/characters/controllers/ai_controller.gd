@@ -18,6 +18,12 @@ var _gang_knowledge: GangKnowledge = null
 var _order: Order = null
 
 
+func _exit_tree() -> void:
+	# Leaving a battle with living fighters must release the sensors' agent references.
+	if agent != null:
+		agent.stop()
+
+
 func _on_setup() -> void:
 	if character.navigation == null:
 		push_error("AIController on '%s' needs a NavigationComponent." % character.name)

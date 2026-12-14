@@ -58,7 +58,7 @@ Wiarygodność zachowań sterowanych przez GOAP wymaga, aby agent podejmował de
 \begin{itemize}
     \item \textbf{Percepcja lokalna i pamięć krótkotrwała:} sensory bojowe i taktyczne (\texttt{TargetSensor}, \texttt{CombatSensor}, \texttt{DangerSensor}) odczytują wiedzę o innych postaciach wyłącznie z lokalnego \texttt{PerceptionComponent}. Przeciwnik jest widoczny jedynie w zasięgu wzroku przy nieprzesłoniętej linii widoczności LOS (ang. \textit{line of sight}), a po zejściu z pola widzenia pozostaje w pamięci pod ostatnią znaną pozycją przez ograniczony czas (\texttt{sight\_memory}). W przypadku braku kontaktu wzrokowego agent podchodzi do zapamiętanego miejsca (\texttt{ApproachAction} w trybie \texttt{MEMORY}) i zapomina cel, jeśli zastanie tam pustą przestrzeń.
     \item \textbf{Fizyczna propagacja informacji głosowej:} wymiana ostrzeżeń pomiędzy sojusznikami (\texttt{ENEMY\_SPOTTED}, \texttt{HELP\_NEEDED}) odbywa się przez \texttt{CommsComponent}, który ogranicza zasięg głosu geometrycznym tłumieniem przez ściany, wprowadza opóźnienie retransmisji i limit przeskoków (\texttt{max\_hops}). Przekazane wiadomości trafiają do pamięci jako informacja z drugiej ręki (\textit{hearsay}) i nigdy nie są traktowane jako bezpośredni kontakt wzrokowy.
-    \item \textbf{Brak wycieku pozycji w rozkazach:} nawet rozkaz ataku na konkretną postać (\texttt{AttackOrder}) nie ujawnia jej bieżącej pozycji -- dopóki wróg nie zostanie zauważony lub zgłoszony przez sojuszników, punktem docelowym pozostają wyłącznie współrzędne znane w momencie wydania rozkazu (co zabezpieczono dedykowanym testem w GUT).
+    \item \textbf{Brak wycieku pozycji w rozkazach:} rozkaz \texttt{AttackOrder} nie ujawnia bieżącej pozycji celu -- dopóki wróg nie zostanie zauważony lub zgłoszony przez sojuszników, punktem docelowym pozostają wyłącznie współrzędne znane w momencie wydania rozkazu (co zabezpieczono dedykowanym testem w GUT).
 \end{itemize}
 
 \textbf{Jedynym świadomym wyjątkiem} od ścisłej izolacji informacyjnej jest algorytm sprawdzania grafu ulic podczas patrolu (\texttt{GangKnowledge} w połączeniu z \texttt{PatrolSensor} i \texttt{PatrolAction}). Każdy oddział współdzieli jedną instancję \texttt{GangKnowledge} przechowującą czasy ostatnich wizyt w węzłach grafu \texttt{StreetGraph}: gdy dowolny wojownik sprawdzi dane skrzyżowanie lub zaułek, znacznik świeżości tego węzła aktualizuje się natychmiast dla całej drużyny. Rozwiązanie to stanowi celowy kompromis projektowy -- pozwala uniknąć zbędnego dublowania tras patrolowych przez sojuszników bez rozbudowywania protokołu komunikacji głosowej o okresową synchronizację topologii mapy, przy zachowaniu pełnej nietelepatyczności w całej warstwie walki, oceny zagrożeń i wykonywania rozkazów.
@@ -126,7 +126,7 @@ Klasa \texttt{GoapAgent} zarządza cyklem życia planów każdego wojownika. Pe�
 
 Ponieważ jednoczesne skanowanie percepcji, wyznaczanie ścieżek i przeszukiwanie grafu A* dla wielu agentów w tej samej klatce fizyki ($60\text{ Hz}$) powodowałoby skoki czasu klatki \cite{millington_ai}, obciążenie zostało rozłożone w czasie na pięciu poziomach:
 \begin{itemize}
-    \item \textbf{Przesunięcie fazowe cykli myślenia (\texttt{GoapAgent.\allowbreak start(offset)}):} poszczególne postacie rozpoczynają odliczanie \texttt{think\_interval} z odmiennymi przesunięciami początkowymi, równomiernie rozkładając wywołania \texttt{GoapPlanner} między kolejnymi klatkami.
+    \item \textbf{Przesunięcie fazowe cykli myślenia (\texttt{GoapAgent.\allowbreak start(offset)}):} domyślnie każda postać losuje opóźnienie pierwszego cyklu w~granicach \texttt{think\_interval}. Ogranicza to ryzyko jednoczesnego wywołania planera przez wielu agentów, ale nie gwarantuje równomiernego rozkładu.
     \item \textbf{Rozproszenie skanów percepcji (\texttt{PerceptionComponent}):} odpytywanie fizyki i promienie LOS wykonywane są co \texttt{scan\_interval} (domyślnie $0{,}15\text{ s}$) z losowym opóźnieniem startowym \texttt{randf() * scan\_interval}.
     \item \textbf{Okresowe odświeżanie ścieżek:} akcje ruchowe (\texttt{ApproachAction}, \texttt{RetreatAction}, \texttt{WaitAction}, \texttt{MoveToOrderAction}) przebudowują trasy na siatce nawigacyjnej NavMesh (ang. \textit{navigation mesh}) w odstępach \texttt{repath\_interval} zamiast w każdej klatce fizyki.
     \item \textbf{Buforowanie klatkowe i jednokrotna wycena:} \texttt{RetreatAction} zapisuje wyznaczony punkt odwrotu względem numeru klatki fizyki (\texttt{Engine.\allowbreak get\_physics\_frames()}), dzięki czemu kolejne wywołania \texttt{is\_valid()} i \texttt{get\_cost()} w tym samym cyklu nie powtarzają zapytań do serwera nawigacji. Sam \texttt{GoapPlanner} wycenia akcje jednokrotnie przed pętlą A* i respektuje twarde limity \texttt{max\_nodes} oraz \texttt{max\_depth}.
@@ -141,74 +141,117 @@ Zaimplementowano łącznie 14 niezależnych warstw diagnostycznych, w tym 8 wysp
 \section{Testowanie automatyczne w środowisku GUT}
 Zgodnie z dobrymi praktykami inżynierii oprogramowania \cite{sommerville_se}, logika systemu została zabezpieczona rozbudowanym zestawem testów automatycznych zbudowanych na podstawie szkieletu GUT \cite{gut_docs}. Architektura projektu konsekwentnie wydziela czyste reguły matematyczne i decyzyjne jako metody statyczne, co pozwoliło na szybkie i deterministyczne testowanie logiki bez konieczności uruchamiania pełnych scen gry.
 
-Zestaw testowy obejmuje \textbf{34 skrypty testowe} (ponad 350 przypadków testowych), podzielone na trzy warstwy:
+W~standardowym przebiegu wykonano \textbf{369 testów w~35 skryptach}. Wszystkie testy zakończyły się powodzeniem. Zestaw obejmuje cztery grupy:
 \begin{itemize}
     \item \textbf{Testy rdzenia GOAP (\texttt{tests/\allowbreak core/\allowbreak goap/}):} weryfikacja optymalności wyszukiwania A*, dopuszczalności heurystyki, ochrony przed cyklami, respektowania limitów \texttt{max\_depth}/\allowbreak\texttt{max\_nodes}, wyboru celu z histerezą oraz ścisłego typowania \texttt{WorldState} na abstrakcyjnym przykładzie bez zależności od gry.
     \item \textbf{Testy warstwy AI (\texttt{tests/\allowbreak game/\allowbreak ai/}):} dedykowane zestawy testów dla \texttt{GoapAgent} (rytm myślenia, powody przeplanowania, nieprzerywalność akcji), sensorów, celów, akcji, hierarchii rozkazów (w tym testy braku telepatii dla niewidocznych celów i krzywych priorytetu zależnych od \texttt{loyalty}), wiedzy patrolowej oraz konfiguracji oddziałów \texttt{BandSetup}.
     \item \textbf{Testy komponentów i środowiska (\texttt{tests/\allowbreak game/\allowbreak characters/}, \texttt{level/}, \texttt{ui/}):} testy jednostkowe i integracyjne fizyki percepcji, tłumienia komunikacji przez ściany, systemu walki, nawigacji, nakładki \texttt{DebugOverlay} oraz pauzy taktycznej.
+    \item \textbf{Testy protokołu doświadczeń (\texttt{tests/\allowbreak experiments/}):} osiem testów sprawdza m.in. harmonogram, profile, przydział eskorty, rozstrzyganie starć i~zliczanie obserwacji. Pełne 305 symulacji uruchamia się osobno, poza standardowym zestawem.
 \end{itemize}
 
 W procesie tworzenia i rozbudowy wybranych skryptów testowych w szkielecie GUT autor wspomagał się narzędziami generatywnej sztucznej inteligencji (GenAI). Oświadczam, że treści wygenerowane przy pomocy GenAI poddałem krytycznej analizie i zweryfikowałem -- każdy przypadek testowy został sprawdzony pod kątem poprawności założeń merytorycznych, zgodności ze specyfikacją modułów oraz poprawności wykonania w środowisku docelowym.
 
-\section{Środowisko testowe i pomiary wydajności}
-Ponieważ planowanie przeszukujące graf stanów dla wielu jednoczesnych agentów stanowi potencjalne wąskie gardło wątku procesora \cite{millington_ai}, zaprojektowano dwuwariantową procedurę testów wydajności. Pomiary planuje się wykonać na stanowisku testowym wyposażonym w system Windows 11, procesor wielordzeniowy (architektura x64, 3,2 GHz) oraz 16 GB pamięci RAM, z wykorzystaniem silnika Godot 4.x i wbudowanego narzędzia \textit{Godot Engine Profiler} (20 powtórzeń dla każdej liczby równoległych agentów).
+\clearpage
+\section{Środowisko testowe i~pomiary wydajności}
+\label{sec:wydajnosc_goap}
+O~płynności symulacji decyduje nie tylko koszt pojedynczego planu, lecz także to, ile razy planer pracuje w~tym samym kroku fizyki \cite{millington_ai}. Porównano dwa sposoby uruchamiania \texttt{GoapAgent}: z~losowym opóźnieniem pierwszego cyklu w~granicach jednego interwału myślenia ($0{,}2$~s) oraz bez opóźnienia. Zmiana dotyczyła wyłącznie chwili rozpoczęcia pracy, nie częstotliwości aktualizacji ani doboru akcji.
 
-Pierwszy wariant badania obejmuje docelową konfigurację systemu z aktywnym przesunięciem fazowym cykli planowania (\texttt{GoapAgent.\allowbreak start(offset)}), równomiernie rozkładającym wywołania planera między kolejnymi klatkami fizyki. Miejsce na wyniki tego scenariusza przewidziano w tabeli \ref{tab:wyniki_fps}, a ich graficzne zestawienie na rys. \ref{fig:wykres_wydajnosci}.
+Badanie przeprowadzono na komputerze z~procesorem AMD Ryzen 7 2700X, 16~GB pamięci RAM i~systemem Arch Linux. Proces korzystał z~czterech rdzeni fizycznych (ośmiu wątków sprzętowych), współdzielonych z~innymi programami. Silnik Godot 4.7.2 wykonywał 60 kroków fizyki na sekundę. Obraz o~rozdzielczości $1280\times720$ renderowano programowo (Vulkan, Forward+, Mesa llvmpipe) w~wirtualnym środowisku Xvfb, bez synchronizacji pionowej i~limitu FPS. Dla każdej liczby agentów (1, 5, 12 i~25) wykonano po 20 prób w~obu wariantach, łącznie 160 prób. W~obu próbach każdej pary używano tego samego ziarna generatora. Między powtórzeniami zmieniano kolejność badanych grup i~odwracano kolejność wariantów.
 
-\begin{table}[!htbp]
+\textbf{Scenariusz pomiarowy.} Wszyscy agenci należeli do jednej drużyny. Każdy otrzymywał rozkaz \texttt{HoldOrder} ze stanowiskiem odległym o~1000~px. Dodatkowy sensor żądał nowego planu w~każdym standardowym cyklu decyzyjnym, bez zmiany faktów i~bez przyspieszania cyklu. Planer wybierał spośród ośmiu akcji i~siedmiu celów. Sprawdzano, czy wyznaczył plan \texttt{MoveToOrder} $\rightarrow$ \texttt{HoldStation}. Stałe obciążenie pozwoliło porównać rozkład wywołań bez wpływu kolejnych eliminacji postaci. Wynik nie opisuje typowej liczby klatek na sekundę podczas walki.
+
+Po co najmniej 26 krokach rozgrzewki mierzono pracę planera przez 130 kroków fizyki. Każdy agent wywoływał planer co 13 kroków fizyki, dziesięć razy w~jednej próbie. Łącznie zmierzono 17\,200 wywołań. Odstępy między klatkami rejestrowano po zakończeniu renderowania (\texttt{frame\_post\_draw}) do pierwszej klatki obejmującej koniec pomiaru. Czas wywołania \texttt{plan\_best} mierzono zegarem \texttt{Time.get\_ticks\_usec()}. Pomiar obejmuje wybór celu i~wyszukiwanie planu, bez pracy sensorów, fizyki i~renderowania. Jest to czas, który upłynął na głównym wątku, nie sam czas pracy procesora. Dla każdej próby obliczono:
+\begin{itemize}
+    \item średnią liczbę rozwiniętych węzłów i~średni czas jednego wywołania,
+    \item szczyt obciążenia, czyli największą sumę czasów wywołań planera w~jednym kroku fizyki,
+    \item średnią liczbę wyrenderowanych klatek na sekundę (FPS) oraz odstępy między kolejnymi klatkami.
+\end{itemize}
+Liczbę węzłów, czas wywołania, szczyt obciążenia i~FPS uśredniono po 20 próbach, nadając każdej tę samą wagę. Wartość 95.~percentyla (P95) wyznaczono po uporządkowaniu odstępów między klatkami ze wszystkich prób danego wariantu i~liczby agentów. Jest to najmniejszy czas, którego nie przekroczyło co najmniej 95\% obserwacji.
+
+\clearpage
+\begin{table}[H]
     \centering
-    \caption{Pomiary wydajnościowe algorytmu z przesunięciem czasowym cykli planowania (TODO: uzupełnić wyniki pomiarów)}
+    \caption{Wydajność przy losowym przesunięciu pierwszego cyklu planowania}
     \label{tab:wyniki_fps}
     \small\linespread{1.0}\selectfont
-    \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|l|C|C|C|C|}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\linewidth}{|c|c|C|C|C|C|C|}
         \hline
-        \textbf{Liczba agentów} & \textbf{Pula akcji / celów} & \textbf{Średnia liczba węzłów} & \textbf{Średni czas [ms]} & \textbf{Płynność [FPS]} \\ \hline
-        1 agent & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        5 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        12 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        25 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        \textbf{Agenci} & \textbf{Akcje / cele} & \textbf{Węzły na wywołanie} & \textbf{Czas wywołania [ms]} & \textbf{Szczyt [ms]} & \textbf{FPS} & \textbf{P95 klatki [ms]} \\ \hline
+        1 & 8 / 7 & 2,00 & 0,278 & 0,368 & 137,9 & 8,77 \\ \hline
+        5 & 8 / 7 & 2,00 & 0,250 & 0,601 & 120,1 & 10,21 \\ \hline
+        12 & 8 / 7 & 2,00 & 0,259 & 0,806 & 83,9 & 15,09 \\ \hline
+        25 & 8 / 7 & 2,00 & 0,259 & 1,402 & 48,8 & 25,69 \\ \hline
     \end{tabularx}
 \end{table}
-
-\begin{figure}[!htbp]
+\begin{figure}[H]
     \centering
-    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/wykres_wydajnosci.png}
-    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności z przesunięciem czasowym cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy włączonym rozłożeniu cykli planowania w czasie.}}
-    \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów z przesunięciem czasowym cykli planowania (TODO: wstawić wykres)}
+    \includegraphics[width=\linewidth]{images/wykres_wydajnosci.pdf}
+    \caption{Koszt planowania i~płynność renderowania przy losowym przesunięciu cykli}
     \label{fig:wykres_wydajnosci}
 \end{figure}
+\FloatBarrier
 
-W celu empirycznego oszacowania skuteczności tej optymalizacji przewidziano analogiczny eksperyment kontrolny przy wyłączonym przesunięciu czasowym cykli planowania (wszystkie agenty inicjowane są z zerowym przesunięciem, przez co ich cykliczne przeplanowania kumulują się w tych samych klatkach fizyki). Zestawienie pomiarów dla wariantu bez przesunięcia przewidziano w tabeli \ref{tab:wyniki_fps_no_offset}, a odpowiadający mu wykres na rys. \ref{fig:wykres_wydajnosci_no_offset}. Bezpośrednie porównanie obu wariantów pozwoli jednoznacznie ocenić wpływ rozłożenia obciążenia w czasie na stabilność klatek oraz szczytowy czas obliczeń AI.
+\textbf{Rozłożenie pracy w~czasie.} W~każdym wywołaniu planer rozwijał dwa węzły. Dla każdej próby wyznaczono też największą liczbę wywołań planera w~jednym kroku fizyki. Przy losowym opóźnieniu i~pięciu agentach wyniosła ona średnio $1{,}8$, a~przy 12 i~25 agentach odpowiednio $2{,}65$ i~$4{,}7$. Losowanie opóźnień nie wyklucza zatem nałożenia się kilku cykli.
 
-\begin{table}[!htbp]
+Przy pięciu agentach w~czterech z~20 prób udało się rozdzielić wszystkie wywołania. Szczyt obciążenia wynosił wtedy od $0{,}373$ do $0{,}498$~ms. W~pozostałych 16 próbach po dwa wywołania przypadały na ten sam krok, a~szczyt obciążenia mieścił się w~przedziale od $0{,}585$ do $0{,}860$~ms.
+
+W~tab.~\ref{tab:wyniki_fps} i~na rys.~\ref{fig:wykres_wydajnosci} widać różnicę między kosztem planu a~kosztem całej klatki. Przy wzroście liczebności grupy z~5 do 25 średni czas wywołania zmienił się z~$0{,}250$ do $0{,}259$~ms, a~częstotliwość renderowania spadła ze~$120{,}1$ do $48{,}8$~FPS. Klatka obejmuje również inne obliczenia, w~tym nawigację, fizykę i~programowe renderowanie. Nie mierzono ich oddzielnie, dlatego całego spadku FPS nie można przypisać planerowi.
+
+\clearpage
+\begin{table}[H]
     \centering
-    \caption{Pomiary wydajnościowe algorytmu bez przesunięcia czasowego cykli planowania (TODO: uzupełnić wyniki pomiarów)}
+    \caption{Wydajność przy jednoczesnym rozpoczęciu cykli planowania}
     \label{tab:wyniki_fps_no_offset}
     \small\linespread{1.0}\selectfont
-    \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|l|C|C|C|C|}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabularx}{\linewidth}{|c|c|C|C|C|C|C|}
         \hline
-        \textbf{Liczba agentów} & \textbf{Pula akcji / celów} & \textbf{Średnia liczba węzłów} & \textbf{Średni czas [ms]} & \textbf{Płynność [FPS]} \\ \hline
-        1 agent & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        5 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        12 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
-        25 agentów & 8 akcji / 7 celów & TODO & TODO & TODO \\ \hline
+        \textbf{Agenci} & \textbf{Akcje / cele} & \textbf{Węzły na wywołanie} & \textbf{Czas wywołania [ms]} & \textbf{Szczyt [ms]} & \textbf{FPS} & \textbf{P95 klatki [ms]} \\ \hline
+        1 & 8 / 7 & 2,00 & 0,282 & 0,361 & 135,6 & 8,68 \\ \hline
+        5 & 8 / 7 & 2,00 & 0,197 & 1,362 & 118,7 & 10,46 \\ \hline
+        12 & 8 / 7 & 2,00 & 0,215 & 3,472 & 83,5 & 15,58 \\ \hline
+        25 & 8 / 7 & 2,00 & 0,226 & 6,560 & 50,2 & 28,40 \\ \hline
     \end{tabularx}
 \end{table}
-
-\begin{figure}[!htbp]
+\begin{figure}[H]
     \centering
-    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/wykres_wydajnosci_no_offset.png}
-    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wydajności bez przesunięcia czasowego cykli]}\\[0.3cm]\small Średni czas planowania [ms] oraz płynność symulacji [FPS] w funkcji liczby aktywnych agentów (1, 5, 12, 25) przy jednoczesnym (synchronicznym) wywoływaniu cykli planowania.}}
-    \caption{Zależność czasu planowania oraz płynności symulacji od liczby agentów bez przesunięcia czasowego cykli planowania (TODO: wstawić wykres)}
+    \includegraphics[width=\linewidth]{images/wykres_wydajnosci_no_offset.pdf}
+    \caption{Koszt planowania i~płynność renderowania bez przesunięcia cykli}
     \label{fig:wykres_wydajnosci_no_offset}
 \end{figure}
+\FloatBarrier
 
+\textbf{Porównanie wariantów.} Bez przesunięcia wszystkie postacie uruchamiały planer w~tym samym kroku (tab.~\ref{tab:wyniki_fps_no_offset}, rys.~\ref{fig:wykres_wydajnosci_no_offset}). Przy 5, 12 i~25 agentach przesunięcie obniżyło średni szczyt obciążenia odpowiednio o~$55{,}9\%$, $76{,}8\%$ i~$78{,}6\%$. Dla każdego z~tych rozmiarów grupy szczyt był niższy we wszystkich 20 parach prób. Przy jednym agencie nie ma pracy do rozdzielenia między postaciami, więc różnice między seriami pokazują zmienność pomiaru.
+
+Na wykresie dla 12 agentów wyróżnia się piąta próba bez przesunięcia. W~jednym kroku wywołania planera zajęły łącznie $7{,}382$~ms. Wynik ten uwzględniono w~średniej. Także porównanie median szczytów, mniej wrażliwych na pojedynczą wysoką wartość, wskazuje na korzyść przesunięcia: $0{,}849$~ms wobec $3{,}238$~ms przy jednoczesnym rozpoczęciu pracy.
+
+Mniejszy szczyt nie oznacza szybszego pojedynczego planowania. Dla pięciu agentów średni czas wywołania z~przesunięciem był o~$26{,}6\%$ dłuższy, a~FPS wzrósł tylko w~10 z~20 par. Przy 25 agentach średni szczyt spadł z~$6{,}560$ do $1{,}402$~ms, a~średnia liczba klatek na sekundę nie wzrosła: wyniosła odpowiednio $50{,}2$ i~$48{,}8$. W~badanym scenariuszu korzyścią było więc ograniczenie spiętrzeń obciążenia, nie systematyczne zwiększenie FPS.
+
+\clearpage
+\textbf{Profil obciążenia procesora w~czasie.} Dla 5 i~25 agentów powtórzono oba warianty z~ziarnami pierwszej pary prób. W~tych czterech dodatkowych przebiegach czas CPU mierzono za pomocą modułu \texttt{GDExtension} uruchamianego wyłącznie w~teście. Nie doliczano ich do 160 prób z~tabel.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/profil_cpu.pdf}
+    \caption[Profil obciążenia CPU w~obu wariantach planowania]{Czas CPU planera w~takcie fizyki i~obciążenie procesu Godot. Na osi poziomej podano czas rzeczywisty od rozpoczęcia pomiaru.}
+    \label{fig:profil_cpu}
+\end{figure}
+\FloatBarrier
+
+Na rys.~\ref{fig:profil_cpu} zsumowano czas CPU planera na głównym wątku w~każdym takcie. Osobno zmierzono obciążenie całego procesu, wraz z~renderowaniem, dzieląc sumę czasów CPU wszystkich wątków przez czas rzeczywisty. Stąd $100\%$ odpowiada jednemu w~pełni zajętemu procesorowi logicznemu. W~okna trwające co najmniej 50~ms grupowano pełne klatki. Taki pomiar może wygładzić skoki widoczne w~pojedynczych taktach.
+
+Przy pięciu agentach przesunięcie obniżyło szczyt czasu CPU planera z~$1{,}519$ do $0{,}350$~ms, a~przy 25 agentach z~$6{,}936$ do $1{,}231$~ms. Przy 25 agentach te same 250 wywołań rozłożyło się na 110 zamiast 10 ze~130 taktów. Łączny czas CPU planera wzrósł jednak z~$62{,}28$ do $70{,}41$~ms. W~tym przebiegu zmalał więc szczyt, ale nie łączny koszt planowania.
+
+\clearpage
 \section{Weryfikacja osiągnięcia założeń projektowych}
-Integralność wytworzonego oprogramowania zweryfikowano względem macierzy wymagań funkcjonalnych, niefunkcjonalnych oraz kryteriów akceptacji zdefiniowanych w rozdziale 4. Wyniki weryfikacji zebrano w tabeli \ref{tab:weryfikacja}.
+Wyniki weryfikacji wymagań z~rozdziału~\ref{chap:requirements} zebrano w~tab.~\ref{tab:weryfikacja}.
+
+\textbf{Kryterium 60 FPS.} Przy 60~FPS na jedną klatkę przypada około $16{,}67$~ms. Wysoka średnia liczba klatek nie wyklucza pojedynczych przekroczeń tego czasu. Przy pięciu agentach żaden z~$10\,343$ odstępów między klatkami nie przekroczył $1/60$~s. Maksimum wyniosło $12{,}478$~ms z~przesunięciem i~$16{,}590$~ms bez niego. Kryterium KA4 spełniono w~obu wariantach w~badanym scenariuszu. Nie można tego wniosku przenieść nawet na 12 agentów: pomimo średniej ponad 83~FPS odnotowano odpowiednio 17 i~97 przekroczeń. Przy 25 agentach w~obu wariantach już sama średnia spadła poniżej 60~FPS.
+
+Pomiar objął $33\,733$ odstępy między klatkami w~160 próbach. Wszystkie próby zachowano, także te wykonywane podczas pracy innych programów. Obserwacje obejmują krótkie okresy na jednym komputerze. Wyniku dla pięciu agentów nie należy traktować jako gwarancji płynności na dowolnej mapie ani przy bardziej złożonych planach.
 
 \begin{table}[!htbp]
     \centering
@@ -224,6 +267,6 @@ Integralność wytworzonego oprogramowania zweryfikowano względem macierzy wyma
         WF3, WF4 & KA3 & Testy \texttt{test\_debug\_overlay.gd} oraz weryfikacja manualna 14 warstw diagnostycznych i panelu inspekcji w trakcie działania gry i pauzy taktycznej. & Spełnione \\ \hline
         WF5 & KA5 & Przygotowanie otwartego repozytorium \cite{mini_fechter_repo} i uzupełnienie dokumentacji Markdown po zakończeniu redakcji pracy. & TODO \\ \hline
         WN1 & -- & Implementacja całości systemu w języku GDScript w silniku Godot 4.x. & Spełnione \\ \hline
-        WN2 & KA4 & Weryfikacja w scenach testowych oraz zaplanowane formalne pomiary profilujące (tabele \ref{tab:wyniki_fps} i \ref{tab:wyniki_fps_no_offset}). & TODO \\ \hline
+        WN2 & KA4 & Dla pięciu agentów żaden odstęp między klatkami nie przekroczył $1/60$~s w~40 próbach łącznie (sekcja~\ref{sec:wydajnosc_goap}). & Spełnione w~teście \\ \hline
     \end{tabularx}
 \end{table}

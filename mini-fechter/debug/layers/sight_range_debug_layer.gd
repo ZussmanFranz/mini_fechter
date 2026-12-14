@@ -5,7 +5,7 @@ extends DebugLayer
 ## Read every frame, so changes to sight_range or scale show up at once.
 ## Off by default: with many characters the circles cover the screen.
 
-## Debug colors indexed by team_id.
+## Brighter versions of the band palette.
 const TEAM_COLORS: Array[Color] = [
 	Color(0.95, 0.75, 0.3),
 	Color(0.9, 0.3, 0.25),
@@ -35,7 +35,7 @@ func _draw_sight_circle(character: Character) -> void:
 	if radius <= 0.0:
 		return
 	var center := perception.get_sight_center()
-	var color := TEAM_COLORS[posmod(character.team_id, TEAM_COLORS.size())]
+	var color := TEAM_COLORS[posmod(character.color_index, TEAM_COLORS.size())]
 	var fill := color
 	fill.a = FILL_ALPHA
 	var outline := color

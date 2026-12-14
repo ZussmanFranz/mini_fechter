@@ -4,6 +4,8 @@ extends Resource
 ## base CharacterStats overrides, per-stat overrides/randomization, and optional
 ## automatic splitting into leader + escort squads.
 
+## Palette slot, independent of the band's identity in the match.
+@export var color_index: int = 0
 ## Marks member 0 as captain (is_captain = true) and applies captain_stats if set.
 @export var promote_leader_to_captain: bool = true
 ## Stats applied to the band's captain (duplicated per character). Null keeps

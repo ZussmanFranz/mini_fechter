@@ -8,7 +8,7 @@ Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowisk
 
 \begin{table}[!htbp]
     \centering
-    \caption{Zestawienie porównawcze wariantów zastosowanych architektur sztucznej inteligencji}
+    \caption[Porównanie FSM, BT i~GOAP]{Zestawienie porównawcze wariantów zastosowanych architektur sztucznej inteligencji}
     \label{tab:porownanie_alg}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}
@@ -47,101 +47,198 @@ Drugą istotną trudnością są oscylacje powstające na styku dwóch funkcji p
 W przeciwieństwie do FSM czy BT, gdzie przejścia między stanami są jawnie zapisane w kodzie, planowanie w GOAP generuje zachowania emergentne w czasie rzeczywistym. Utrudnia to analizę przyczyn nieoczekiwanych decyzji (np. dlaczego agent wybrał bezczynność lub porzucił walkę) oraz ujawnia przypadki brzegowe na styku planowania symbolicznego i fizyki 2D: wzajemny pat dwóch broniących się gardą postaci (rozwiązany przez \texttt{guard\_timeout\_cooldown}), wzajemne blokowanie się sojuszników próbujących dotrzeć do tego samego punktu rozkazu (rozwiązane przez ustępowanie na obrzeżu \texttt{order\_crowd\_margin}) czy klinowanie na przeszkodach (rozwiązane przez wspólną detekcję zatoru w \texttt{NavigationComponent}). Doświadczenia te pokazują, że przy wdrożeniu GOAP inwestycja w narzędzia inspekcji (warstwowy \texttt{DebugOverlay} z dziennikiem powodów przeplanowania) nie jest opcjonalnym dodatkiem, lecz warunkiem sprawnego rozwoju systemu.
 
 \section{Badania symulacyjne wpływu parametrów agentów GOAP}
-W celu ilościowego zbadania, jak modyfikacja parametrów charakterologicznych agentów w ramach tej samej, niezmienionej puli akcji i celów wpływa na wyłaniające się zachowania grupowe, zaplanowano trzy eksperymenty symulacyjne w konfiguracji starć zespołowych $6 \times 6$. Symulacje uruchamiane są automatycznie w trybie bezgłowym (bez renderowania grafiki) w szkielecie GUT, z wykorzystaniem zasobów konfiguracyjnych \texttt{BandConfig} oraz modułu \texttt{BandSetup}. Pierwsze dwa scenariusze zakładają przeprowadzenie serii po \textbf{100 niezależnych bitew}, natomiast trzeci obejmuje analizę wrażliwości w \textbf{21 krokach po 5 bitew} (łącznie 105 symulacji) przy identycznych parametrach fizycznych i bojowych (zdrowie, obrażenia, prędkość ruchu, wytrzymałość), różnicując wyłącznie badane współczynniki decyzyjne GOAP.
+\label{sec:badania_agentow}
+Czy częstszy wybór obrony pomaga wygrać starcie? Czy oddział, który trzyma się blisko lidera, skuteczniej go chroni? Aby to sprawdzić, przeprowadzono w~Godot 305 starć dwóch sześcioosobowych band. Pierwsze dwie serie obejmowały po 100 starć, a~w~trzeciej porównano 21 profili z~tym samym profilem kontrolnym, po pięć razy każdy.
 
-\subsection{Eksperyment 1: banda odważna przeciwko bandzie tchórzliwej (6 na 6)}
-Celem pierwszego badania jest weryfikacja wpływu równowagi między celami \texttt{KillGoal} i \texttt{SurviveGoal} (sterowanej parametrami \texttt{fear} oraz \texttt{aggression} w \texttt{CharacterStats}) na przebieg i skuteczność walki oddziałowej. Banda odważna charakteryzuje się niskim współczynnikiem strachu i większą skłonnością do wywierania presji na gardę przeciwnika, natomiast banda tchórzliwa szybciej wchodzi w stan zagrożenia i częściej wybiera akcje \texttt{RetreatAction} oraz \texttt{GuardAction}. Zbiorcze miejsce na wyniki 100 starć przedstawiono w tabeli \ref{tab:exp_bravery}, a ich porównanie graficzne zostanie zaprezentowane na rys. \ref{fig:exp_bravery}.
+Symulacje uruchamiano w~GUT bez renderowania, z~częstotliwością fizyki 60~Hz. Obie bandy utworzono tak jak bandę przeciwnika w~grze. Metoda \texttt{\_resolve\_enemy\_band()} zwracała konfigurację, a~\texttt{\_spawn\_team()} tworzyła postacie sterowane przez AI. Moduł \texttt{BandSetup} dzielił każdą bandę na dwie sekcje. Pierwsza i~czwarta postać w~kolumnie zostawały liderami, pozostali otrzymywali rozkaz eskortowania lidera swojej sekcji. Pierwszy lider był zarazem kapitanem z~zasięgiem komunikacji 700~px zamiast 380~px. Zdrowie, wytrzymałość, obrażenia i~prędkość ruchu były jednakowe po obu stronach.
 
-\begin{table}[!htbp]
+Na arenie $640\times480$~px wytyczono prostą ulicę o~pięciu węzłach. Obie bandy miały osobną pamięć patrolu. Moduł \texttt{TownStartZones} wyznaczał lustrzane kolumny z~odstępem 42~px. W~każdym starciu zmieniano ziarno generatora, od którego zależały długość i~położenie ulicy. Po każdej walce zamieniano bandy stronami. W~dwóch pierwszych seriach każda banda startowała po 50 razy z~każdej strony. W~trzeciej proporcja startów z~lewej i~prawej zmieniała się co krok: $3:2$, następnie $2:3$.
+
+Omijanie postaci obliczano sekwencyjnie. Dwa pełne przebiegi w~Godot 4.7.2 dały identyczne pliki wyników i~pozycji. Powtórki nie doliczano do próby. W~skróconej serii, mimo tych samych pozycji, w~trzech z~siedmiu walk zmienił się zwycięzca. Należy więc odtwarzać całą serię w~tej samej kolejności, a~nie tylko ziarno pojedynczej walki.
+
+Zwycięstwo oznaczało wyeliminowanie wszystkich przeciwników przy co najmniej jednym ocalałym. Gdy po 60~s obie strony nadal miały żywych członków, zapisywano osiągnięcie limitu, a~jednoczesną eliminację obu band oznaczano jako remis. Odsetek zwycięstw liczono względem \emph{wszystkich} starć w~grupie. Czas starcia to czas symulacji do rozstrzygnięcia lub limitu. Średnią liczbę ocalałych po zwycięstwie liczono tylko dla wygranych danej bandy. Na dwóch pierwszych wykresach podano orientacyjne 95-procentowe przedziały Wilsona dla odsetka zwycięstw \cite{wilson1927}. Przybliżenie dwumianowe zakłada niezależność kolejnych starć, lecz wyniki band w~tym samym starciu są zależne.
+
+\clearpage
+\subsection{Eksperyment 1: banda odważna przeciwko bandzie tchórzliwej}
+W~pierwszej serii zmieniono dwa parametry: \texttt{aggression} i~\texttt{fear}. Banda odważna (A) miała profil $(1{,}50;\;0{,}50)$, a~tchórzliwa (B) $(0{,}50;\;1{,}50)$. Agresja wpływa na priorytet celu \texttt{Kill}, strach zaś skaluje priorytet celu \texttt{Survive}. Parametry te wpływają także na ocenę możliwości przełamania gardy i~szybkość zaniku reakcji na trafienie. Dlatego porównanie dotyczy całych profili, a~nie skutku zmiany samego strachu.
+
+Liczono przyjęte plany sygnalizowane przez \texttt{plan\_changed}, dla których planer znalazł rozwiązanie. Udział planów obronnych to liczba takich zdarzeń z~celem \texttt{Survive} podzielona przez liczbę wszystkich zarejestrowanych planów danej bandy. Ponowne obliczenie tej samej sekwencji bez emisji sygnału nie zwiększało licznika. Wyniki zestawiono w~tab.~\ref{tab:exp_bravery} i~na rys.~\ref{fig:exp_bravery}.
+
+\begin{table}[H]
     \centering
-    \caption{Wyniki symulacji 100 starć 6 na 6: banda odważna przeciwko bandzie tchórzliwej (TODO: uzupełnić wyniki)}
+    \caption{Wpływ profilu odwagi na wynik 100 starć po sześciu wojowników na stronę}
     \label{tab:exp_bravery}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|X|c|c|}
+    \begin{tabularx}{\linewidth}{|X|c|c|}
         \hline
-        \textbf{Metryka badawcza (100 bitew)} & \textbf{Banda odważna} & \textbf{Banda tchórzliwa} \\ \hline
-        Liczba zwycięstw [\%] & TODO & TODO \\ \hline
-        Średnia liczba ocalałych w wygranych starciach & TODO & TODO \\ \hline
-        Średni czas trwania starcia [s] & \multicolumn{2}{c|}{TODO} \\ \hline
-        Liczba nierozstrzygniętych starć (limit czasu) & \multicolumn{2}{c|}{TODO} \\ \hline
-        Udział planów \texttt{Survive} (odwrót / garda) [\%] & TODO & TODO \\ \hline
+        \textbf{Miara} & \textbf{Odważna (A)} & \textbf{Tchórzliwa (B)} \\ \hline
+        Zwycięstwa (liczba i odsetek) & 94 (94\%) & 1 (1\%) \\ \hline
+        Średnia liczba ocalałych po zwycięstwie & 5,49 & 4,00 \\ \hline
+        Udział planów \texttt{Survive} [\%] & 0,56 & 62,04 \\ \hline
+        Średni czas starcia [s] & \multicolumn{2}{c|}{37,25} \\ \hline
+        Limit czasu / obustronna eliminacja [liczba] & \multicolumn{2}{c|}{5 / 0} \\ \hline
     \end{tabularx}
 \end{table}
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
     \centering
-    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/exp_bravery.png}
-    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wyników eksperymentu 1]}\\[0.3cm]\small Porównanie odsetka zwycięstw, średniej liczby ocalałych oraz udziału planów \texttt{Survive} dla bandy odważnej i tchórzliwej (100 bitew 6 na 6).}}
-    \caption{Porównanie wyników 100 symulowanych starć 6 na 6: banda odważna przeciwko bandzie tchórzliwej (TODO: wstawić wykres)}
+    \includegraphics[width=\linewidth]{images/exp_bravery.pdf}
+    \caption{Wpływ odwagi na zwycięstwa, liczbę ocalałych i~wybór celu \texttt{Survive}}
     \label{fig:exp_bravery}
 \end{figure}
+\FloatBarrier
 
-\subsection{Eksperyment 2: banda lojalna przeciwko bandzie nieposłusznej (6 na 6)}
-Celem drugiego eksperymentu jest ocena wpływu parametru lojalności (\texttt{loyalty}), skalującego priorytety celów rozkazowych (\texttt{EscortOrderGoal}, \texttt{HoldOrderGoal}, \texttt{AttackOrderGoal}) oraz priorytet celów zagrażających ochranianemu dowódcy w \texttt{TargetSensor}. Obie strony startują podzielone przez \texttt{BandSetup} na spójne sekcje taktyczne z przydzielonym rozkazem eskorty lidera (\texttt{EscortOrder}). Banda lojalna (wysoka wartość \texttt{loyalty}) utrzymuje zwarty szyk i koncentruje siły na zagrożeniach dla lidera, podczas gdy banda nieposłuszna (niska wartość \texttt{loyalty}) łatwiej rozprasza się w pogoni za indywidualnymi celami. Miejsce na wyniki 100 symulacji zawarto w tabeli \ref{tab:exp_loyalty}, a ich wizualizację przewidziano na rys. \ref{fig:exp_loyalty}.
+\textbf{Wynik.} Banda odważna wygrała 45 z~50 starć po lewej stronie i~49 z~50 po prawej. Pięć walk trwało do limitu. Tylko raz zwyciężyła banda tchórzliwa. W~tej walce ocalało czterech jej członków, dlatego średnia $4{,}00$ opisuje jeden przypadek, a~nie typowy wynik wygranej.
 
-\begin{table}[!htbp]
+Banda odważna przyjęła 41 planów z~celem \texttt{Survive} na $7\,365$, a~tchórzliwa $9\,229$ na $14\,875$. Częstszy wybór obrony nie przełożył się na więcej zwycięstw. Wynik dotyczy starć dwóch konkretnych profili na prostej ulicy, bez osłon i~bocznych dróg odwrotu.
+
+\clearpage
+\subsection{Eksperyment 2: banda lojalna przeciwko bandzie nieposłusznej}
+W~drugiej serii zmieniano tylko parametr \texttt{loyalty}: $1{,}50$ w~bandzie lojalnej (A) i~$0{,}50$ w~nieposłusznej (B). W~obu bandach agresję i~strach pozostawiono na domyślnym poziomie $1{,}00$. Lider działał samodzielnie, a~eskorta otrzymywała rozkaz \texttt{EscortOrder}. Wyższa lojalność zwiększa priorytet powrotu do lidera i~wpływa na wybór przeciwnika zagrażającego liderowi.
+
+Przeżywalność to odsetek liderów żywych w~chwili zakończenia obserwacji, spośród 200 wystawionych przez każdą bandę. Na końcu każdego kroku fizyki mierzono odległość między członkiem eskorty a~jego liderem, o~ile obaj żyli. Średnia ze wszystkich takich pomiarów nadaje większą wagę parom, które przeżyły dłużej. Po śmierci lidera nie wyznaczano następcy. Wyniki przedstawiono w~tab.~\ref{tab:exp_loyalty} i~na rys.~\ref{fig:exp_loyalty}.
+
+\begin{table}[H]
     \centering
-    \caption{Wyniki symulacji 100 starć 6 na 6: banda lojalna przeciwko bandzie nieposłusznej (TODO: uzupełnić wyniki)}
+    \caption{Wpływ lojalności na wynik 100 starć i~ochronę liderów sekcji}
     \label{tab:exp_loyalty}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|X|c|c|}
+    \begin{tabularx}{\linewidth}{|X|c|c|}
         \hline
-        \textbf{Metryka badawcza (100 bitew)} & \textbf{Banda lojalna} & \textbf{Banda nieposłuszna} \\ \hline
-        Liczba zwycięstw [\%] & TODO & TODO \\ \hline
-        Średnia liczba ocalałych w wygranych starciach & TODO & TODO \\ \hline
-        Średni czas trwania starcia [s] & \multicolumn{2}{c|}{TODO} \\ \hline
-        Przeżywalność liderów sekcji [\%] & TODO & TODO \\ \hline
-        Średnia odległość eskorty od lidera [px] & TODO & TODO \\ \hline
+        \textbf{Miara} & \textbf{Lojalna (A)} & \textbf{Nieposłuszna (B)} \\ \hline
+        Zwycięstwa (liczba i odsetek) & 27 (27\%) & 63 (63\%) \\ \hline
+        Średnia liczba ocalałych po zwycięstwie & 3,63 & 4,08 \\ \hline
+        Przeżywalność liderów [\%] & 23,50 & 56,50 \\ \hline
+        Średnia odległość od lidera [px] & 110,79 & 155,44 \\ \hline
+        Średni czas starcia [s] & \multicolumn{2}{c|}{40,27} \\ \hline
+        Limit czasu / obustronna eliminacja [liczba] & \multicolumn{2}{c|}{10 / 0} \\ \hline
     \end{tabularx}
 \end{table}
 
-\begin{figure}[!htbp]
+\begin{figure}[H]
     \centering
-    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.82\textwidth,height=0.35\textheight,keepaspectratio]{images/exp_loyalty.png}
-    \fbox{\parbox[c][4.6cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić wykres wyników eksperymentu 2]}\\[0.3cm]\small Porównanie odsetka zwycięstw, przeżywalności liderów sekcji oraz spójności formacji (średnia odległość eskorty) dla bandy lojalnej i nieposłusznej (100 bitew 6 na 6).}}
-    \caption{Porównanie wyników 100 symulowanych starć 6 na 6: banda lojalna przeciwko bandzie nieposłusznej (TODO: wstawić wykres)}
+    \includegraphics[width=\linewidth]{images/exp_loyalty.pdf}
+    \caption{Zwycięstwa, przeżywalność liderów i~odległość eskorty od lidera a~lojalność}
     \label{fig:exp_loyalty}
 \end{figure}
 
-\subsection{Eksperyment 3: analiza wrażliwości parametrów agresji i strachu (6 na 6)}
-Trzeci eksperyment stanowi ilościową analizę wrażliwości systemu GOAP na ciągłe przesuwanie relacji wag pomiędzy celami \texttt{KillGoal} i \texttt{SurviveGoal} (por. sekcja 7.2.1). Banda kontrolna (bazowa) walczy przez cały eksperyment ze stałym, domyślnym profilem parametrów ($\text{aggression} = 1{,}00$, $\text{fear} = 1{,}00$). Druga banda (dynamiczna) zmienia swój profil w 21 równoodległych krokach $k \in \{0, 1, \dots, 20\}$:
+\textbf{Wynik.} Eskorta bandy lojalnej znajdowała się średnio o~$44{,}65$~px bliżej lidera. Także po obliczeniu średnich oddzielnie dla każdego starcia dystans był mniejszy w~82 ze~100 przypadków. Mimo to przeżyło 47 z~200 liderów bandy lojalnej i~113 z~200 nieposłusznej. Ta druga wygrała 34 razy, gdy startowała z~prawej strony, i~29 razy, gdy startowała z~lewej.
+
+W~tym scenariuszu bliższa eskorta nie zapewniła więc lepszej ochrony. Nie wynika z~tego, że sam krótki dystans szkodzi liderowi. Lojalność zmienia także wybór celu, a~śmierć uczestnika pary kończy pomiar jej odległości.
+
+\clearpage
+\subsection{Eksperyment 3: analiza wrażliwości na agresję i~strach}
+W~trzeciej serii zmieniano agresję i~strach jednej bandy w~20 równych krokach. Wraz z~pomiarem początkowym daje to 21 punktów po pięć starć. Banda kontrolna (B) zachowywała profil $(1{,}00;\;1{,}00)$. Dla bandy badanej (A, na wykresie: dynamicznej) w~punkcie $k\in\{0,\ldots,20\}$ przyjmowano
 \begin{equation}
-    \text{aggression}_k = 1{,}00 + 0{,}04\,k, \qquad \text{fear}_k = 1{,}00 - 0{,}04\,k,
-    \label{eq:exp_sensitivity_steps}
+    \text{aggression}_k=1{,}00+0{,}04\,k,\qquad
+    \text{fear}_k=1{,}00-0{,}04\,k.
+    \label{eq:exp_sweep}
 \end{equation}
-od symetrycznego punktu odniesienia $(1{,}00;\; 1{,}00)$ aż do skrajnie agresywnego profilu $(1{,}80;\; 0{,}20)$. Dla każdego kroku przeprowadzanych jest 5 niezależnych starć (łącznie 105 bitew).
+W~kroku zerowym obie strony miały identyczne parametry. Przyrosty parametrów są stałe, lecz nie oznaczają stałego przyrostu odwagi. W~badanym zakresie metoda \texttt{get\_courage()} zwraca iloraz agresji i~strachu. W~krokach 0, 10 i~20 wynosi on po zaokrągleniu odpowiednio $1$, $2{,}33$ i~$9$.
 
-Oprócz odsetka zwycięstw bandy dynamicznej (który przy 5 starciach na krok podlega dyskretyzacji co 20\% i wymaga wygładzenia linią trendu na wykresie), rejestrowane są ciągłe wskaźniki uśredniane po wszystkich wojownikach: procent strat (poległych członków) obu band, procent pozostałego sumarycznego zdrowia (HP) względem puli początkowej każdej z band, udział czasu spędzanego przez bandę dynamiczną w realizacji celu \texttt{Survive} (\texttt{Retreat} oraz \texttt{Guard}) oraz średni czas trwania starcia. Pozwala to uchwycić nie tylko moment zaniku zachowań obronnych, lecz także ewentualne optimum, powyżej którego nadmierna brawura przestaje przynosić korzyść. Zestawienie pięciu wybranych punktów kontrolnych przewidziano w tabeli \ref{tab:exp_sensitivity}, natomiast pełny przebieg wszystkich 21 kroków na dwupanelowym wykresie (rys. \ref{fig:exp_sensitivity}).
+Straty oznaczają odsetek poległych spośród 30 startujących w~każdej bandzie w~danym kroku. Pozostałe zdrowie to suma punktów zdrowia na końcu walki w~stosunku do początkowej puli całej bandy, uśredniona po pięciu starciach. Ranny ocalały zwiększa więc liczbę żywych o~jeden, ale do puli wnosi tylko pozostałe punkty zdrowia.
 
-\begin{table}[!htbp]
+W~odróżnieniu od eksperymentu pierwszego jako miarę zachowania obronnego wybrano \emph{czas}, a~nie liczbę planów. Dla każdej żywej postaci bandy badanej na końcu kroku fizyki sprawdzano aktywny cel. Liczbę obserwacji z~celem \texttt{Survive} podzielono przez liczbę wszystkich obserwacji żywych postaci w~pięciu starciach. Dłużej żyjący wojownicy wnoszą do tej miary więcej obserwacji.
+
+\begin{table}[H]
     \centering
-    \caption{Wybrane punkty kontrolne analizy wrażliwości (21 kroków po 5 starć 6 na 6): banda dynamiczna przeciwko kontrolnej (TODO: uzupełnić wyniki)}
+    \caption[Wyniki dla pięciu wybranych profili agresji i~strachu]{Wyniki co pięć kroków. W~parach pierwsza wartość dotyczy bandy badanej, druga kontrolnej. Wygrane i~czas w~celu \texttt{Survive} podano dla bandy badanej.}
     \label{tab:exp_sensitivity}
     \footnotesize\linespread{1.0}\selectfont
-    \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|c|C|C|C|C|C|}
+    \setlength{\tabcolsep}{3pt}
+    \renewcommand{\arraystretch}{1.25}
+    \begin{tabularx}{\linewidth}{|c|c|C|C|C|C|C|}
         \hline
-        \textbf{Profil (aggr. / fear)} & \textbf{Zwycięstwa dyn. [\%]} & \textbf{Straty dyn. / baz. [\%]} & \textbf{Pozostałe HP dyn. / baz. [\%]} & \textbf{Czas w \texttt{Survive} (dyn.) [\%]} & \textbf{Śr. czas starcia [s]} \\ \hline
-        1,00 / 1,00 & TODO & TODO & TODO & TODO & TODO \\ \hline
-        1,20 / 0,80 & TODO & TODO & TODO & TODO & TODO \\ \hline
-        1,40 / 0,60 & TODO & TODO & TODO & TODO & TODO \\ \hline
-        1,60 / 0,40 & TODO & TODO & TODO & TODO & TODO \\ \hline
-        1,80 / 0,20 & TODO & TODO & TODO & TODO & TODO \\ \hline
+        $\boldsymbol{k}$ & \textbf{Agresja / strach} & \textbf{Wygrane [\%]} & \textbf{Straty [\%]} & \textbf{Zdrowie [\%]} & \textbf{\texttt{Survive} [\%]} & \textbf{Czas walki [s]} \\ \hline
+        0 & 1,00 / 1,00 & 40 & 83,3 / 53,3 & 4,7 / 20,7 & 23,43 & 38,13 \\ \hline
+        5 & 1,20 / 0,80 & 60 & 66,7 / 73,3 & 19,3 / 10,7 & 0,57 & 30,48 \\ \hline
+        10 & 1,40 / 0,60 & 60 & 60,0 / 83,3 & 29,0 / 3,7 & 0,00 & 32,25 \\ \hline
+        15 & 1,60 / 0,40 & 80 & 56,7 / 90,0 & 35,3 / 6,0 & 0,00 & 30,21 \\ \hline
+        20 & 1,80 / 0,20 & 40 & 66,7 / 76,7 & 24,3 / 6,3 & 0,00 & 31,91 \\ \hline
     \end{tabularx}
 \end{table}
+\FloatBarrier
 
-\begin{figure}[!htbp]
+Tabela~\ref{tab:exp_sensitivity} zawiera pięć punktów kontrolnych, a~rys.~\ref{fig:exp_sensitivity} pokazuje wszystkie 21 profili. Przy pięciu starciach jedna wygrana zmienia wynik o~20 punktów procentowych. Dla kroków od 1 do 19 obok surowych częstości pokazano średnią z~kroku bieżącego oraz dwóch sąsiednich. Sąsiednie średnie wykorzystują częściowo te same próby. Wygładzenie ułatwia odczyt przebiegu, ale nie zwiększa liczby prób dla danego profilu.
+
+\textbf{Wynik.} Banda badana wygrała 68 ze~105 starć, a~kontrolna 30. W~siedmiu przypadkach osiągnięto limit czasu. W~krokach 0--4 banda badana wygrała 16 z~25 starć, a~w~krokach 16--20 wygrała 15 z~25. W~tych samych grupach straciła odpowiednio $60{,}0\%$ i~$52{,}7\%$ wojowników, zachowując średnio $21{,}4\%$ i~$29{,}7\%$ początkowej puli zdrowia.
+
+\clearpage
+\begin{figure}[H]
     \centering
-    % TODO: Po wygenerowaniu wykresu odkomentuj poniższą linię i usuń blok \fbox
-    % \includegraphics[width=0.82\textwidth,height=0.38\textheight,keepaspectratio]{images/exp_sensitivity.png}
-    \fbox{\parbox[c][4.8cm][c]{0.82\textwidth}{\centering\textbf{[TODO: Wstawić dwupanelowy wykres wyników eksperymentu 3]}\\[0.25cm]\small Panel górny: odsetek zwycięstw bandy dynamicznej (z linią trendu), procent strat oraz procent pozostałego HP obu band w 21 krokach od $(1{,}00;\; 1{,}00)$ do $(1{,}80;\; 0{,}20)$.\\[0.15cm]Panel dolny: udział czasu w celu \texttt{Survive} oraz średni czas trwania starcia [s].}}
-    \caption{Analiza wrażliwości parametrów \texttt{aggression} i \texttt{fear} w 21 krokach (5 bitew 6 na 6 na krok): banda dynamiczna przeciwko kontrolnej (TODO: wstawić wykres)}
+    \includegraphics[width=\linewidth]{images/exp_sensitivity.pdf}
+    \caption[Wrażliwość wyników starć na agresję i~strach]{Wyniki 105 starć dla 21 profili. Panel A: zwycięstwa bandy dynamicznej, straty i~zdrowie obu band. Panel B: udział czasu bandy dynamicznej w~celu \texttt{Survive} i~średni czas walki.}
     \label{fig:exp_sensitivity}
 \end{figure}
+\FloatBarrier
+
+Najwyraźniej zmienił się udział czasu w~celu \texttt{Survive}. W~punkcie wyjścia wynosił $23{,}43\%$, w~kroku 5 już tylko $0{,}57\%$. W~kroku 7 wzrósł do $2{,}57\%$, lecz od kroku 8 w~żadnym punkcie nie przekroczył $0{,}34\%$. Ograniczeniu zachowań obronnych nie odpowiadał jednostajny wzrost częstości zwycięstw.
+
+W~kroku 19 banda badana wygrała wszystkie pięć starć, a~w~kroku 20 tylko dwa. W~obu krokach u~żywych postaci tej bandy nie zarejestrowano ani jednego taktu z~celem \texttt{Survive}. Sam udział czasu w~tym celu nie wystarcza zatem do przewidzenia wyniku walki.
+
+\clearpage
+\textbf{Czas do zwycięstwa, straty i~zmienność wyników.} Dla bandy badanej (A) przyjęto trzy miary: $W$ ma wartość 1 przy zwycięstwie i~0 w~pozostałych przypadkach, $L$ oznacza liczbę poległych spośród sześciu wojowników, a~$T$ czas do zwycięstwa w~sekundach. Im mniejsza średnia $\overline{T}$, tym szybciej kończyły się \emph{wygrane} walki. Porażkom i~walkom bez rozstrzygnięcia nie przypisywano czasu zwycięstwa. W~każdym kroku liczebność próby dla $W$ i~$L$ wynosi zatem pięć, a~dla $T$ jest równa liczbie zwycięstw A.
+
+Wariancję z~próby dla każdej miary $X$ obliczono ze wzoru
+\begin{equation}
+    s_X^2=\frac{1}{n-1}\sum_{i=1}^{n}(X_i-\overline{X})^2,\qquad n\geq 2.
+    \label{eq:exp_variance}
+\end{equation}
+Bez wygranych nie wyznacza się $\overline T$ ani $s_T^2$, a~po jednej wygranej tylko $\overline T$. W~tabeli~\ref{tab:exp_variance} banda A wygrała od dwóch do pięciu razy na krok, można więc było podać obie miary.
+
+\begin{table}[H]
+    \centering
+    \caption[Zwycięstwa, straty i~wariancje w~21 punktach analizy]{Wyniki 21 profili po pięć starć. Podano liczbę wygranych A~i~B, liczbę walk zakończonych limitem i~obustronną eliminacją, odsetek zwycięstw A~oraz miary zmienności dla A.}
+    \label{tab:exp_variance}
+    \small\linespread{1.0}\selectfont
+    \setlength{\tabcolsep}{2.4pt}
+    \renewcommand{\arraystretch}{1.1}
+    \begin{tabularx}{\linewidth}{|c|C|C|C|C|C|C|C|C|}
+        \hline
+        $\boldsymbol{k}$ & \textbf{Wygrane A / B} & \textbf{Limit / remis} & \textbf{Wygrane A [\%]} & $\boldsymbol{s_W^2}$ & $\boldsymbol{\overline{T}}$ \textbf{[s]} & $\boldsymbol{s_T^2}$ \textbf{[s$^2$]} & $\boldsymbol{\overline{L}}$ & $\boldsymbol{s_L^2}$ \\ \hline
+        0 & 2 / 3 & 0 / 0 & 40 & 0,30 & 43,65 & 0,09 & 5,00 & 2,00 \\ \hline
+        1 & 2 / 2 & 1 / 0 & 40 & 0,30 & 39,44 & 31,87 & 4,00 & 5,50 \\ \hline
+        2 & 5 / 0 & 0 / 0 & 100 & 0,00 & 28,43 & 55,91 & 2,40 & 3,30 \\ \hline
+        3 & 4 / 1 & 0 / 0 & 80 & 0,20 & 43,32 & 163,89 & 3,60 & 3,30 \\ \hline
+        4 & 3 / 2 & 0 / 0 & 60 & 0,30 & 30,01 & 11,48 & 3,00 & 8,00 \\ \hline
+        5 & 3 / 2 & 0 / 0 & 60 & 0,30 & 38,98 & 278,64 & 4,00 & 4,50 \\ \hline
+        6 & 4 / 1 & 0 / 0 & 80 & 0,20 & 26,96 & 133,21 & 3,20 & 6,70 \\ \hline
+        7 & 5 / 0 & 0 / 0 & 100 & 0,00 & 28,61 & 10,56 & 1,80 & 1,70 \\ \hline
+        8 & 2 / 3 & 0 / 0 & 40 & 0,30 & 45,08 & 4,11 & 4,80 & 2,70 \\ \hline
+        9 & 2 / 2 & 1 / 0 & 40 & 0,30 & 36,03 & 228,62 & 4,00 & 6,50 \\ \hline
+        10 & 3 / 2 & 0 / 0 & 60 & 0,30 & 36,44 & 191,12 & 3,60 & 6,80 \\ \hline
+        11 & 4 / 0 & 1 / 0 & 80 & 0,20 & 31,41 & 122,70 & 2,40 & 2,30 \\ \hline
+        12 & 4 / 1 & 0 / 0 & 80 & 0,20 & 30,28 & 219,23 & 2,80 & 5,70 \\ \hline
+        13 & 4 / 0 & 1 / 0 & 80 & 0,20 & 43,48 & 70,10 & 3,40 & 0,80 \\ \hline
+        14 & 2 / 2 & 1 / 0 & 40 & 0,30 & 26,63 & 26,16 & 4,60 & 1,80 \\ \hline
+        15 & 4 / 1 & 0 / 0 & 80 & 0,20 & 32,65 & 73,59 & 3,40 & 2,30 \\ \hline
+        16 & 4 / 1 & 0 / 0 & 80 & 0,20 & 32,45 & 151,74 & 2,80 & 4,70 \\ \hline
+        17 & 2 / 2 & 1 / 0 & 40 & 0,30 & 34,75 & 13,35 & 4,60 & 1,80 \\ \hline
+        18 & 2 / 2 & 1 / 0 & 40 & 0,30 & 35,90 & 160,80 & 3,80 & 5,20 \\ \hline
+        19 & 5 / 0 & 0 / 0 & 100 & 0,00 & 28,86 & 24,86 & 0,60 & 0,80 \\ \hline
+        20 & 2 / 3 & 0 / 0 & 40 & 0,30 & 30,11 & 64,03 & 4,00 & 8,00 \\ \hline
+    \end{tabularx}
+\end{table}
+\FloatBarrier
+
+Wariancja opisuje rozrzut wyników pojedynczych walk. Jej pierwiastek, odchylenie standardowe $s_X$, ma te same jednostki co $X$. Żadna z~tych miar nie jest przedziałem ufności dla średniej. Dla wskaźnika zwycięstwa $s_W^2=1{,}25\,p(1-p)$, gdzie $p$ oznacza zaobserwowany udział wygranych w~skali od 0 do 1. Przy pięciu walkach możliwe są tylko wartości $0$, $0{,}20$ i~$0{,}30$. Zerowa wariancja nie dowodzi, że kolejna walka zakończy się tak samo.
+
+\clearpage
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{images/exp_variance.pdf}
+    \caption[Tempo zwycięstw i~zmienność wyników bandy badanej]{Częstość zwycięstw, średni czas do zwycięstwa, średnia liczba poległych oraz ich zmienność w~bandzie badanej.}
+    \label{fig:exp_variance}
+\end{figure}
+\FloatBarrier
+
+Na rys.~\ref{fig:exp_variance} widać, że podobny odsetek zwycięstw może oznaczać różny koszt wygranej. W~krokach 2, 7 i~19 banda badana zwyciężyła pięć razy na pięć. Średnie czasy do zwycięstwa różniły się o~mniej niż pół sekundy: odpowiednio $28{,}43$, $28{,}61$ i~$28{,}86$~s. W~tych samych walkach ginęło jednak średnio $2{,}4$, $1{,}8$ i~$0{,}6$ wojownika.
+
+Mimo identycznego odsetka zwycięstw wariancja ich czasu wyniosła odpowiednio $55{,}91$, $10{,}56$ i~$24{,}86$~s$^2$. W~kroku 7 czasy wygranych były więc bardziej zbliżone niż w~kroku 2. Przy zaledwie pięciu próbach różnice te opisują zebrane wyniki, nie dowodzą przewagi jednego ustawienia.
+
+W~pierwszym eksperymencie porównano odważną bandę z~tchórzliwą. W~trzecim jej przeciwnik miał zawsze profil domyślny. Przewaga nad pierwszym przeciwnikiem nie oznacza zatem, że dalsze zwiększanie odwagi pomoże przeciwko każdej innej bandzie.
 
 \section{Podsumowanie realizacji wkładu inżynierskiego}
 Proces badawczo-rozwojowy został zrealizowany zgodnie z założeniami sformułowanymi we wstępie pracy. Efektem inżynieryjnym jest odizolowany, w pełni przetestowany moduł GOAP w języku GDScript zintegrowany z prototypem gry taktycznej 2D oraz warstwowym trybem deweloperskim dla silnika Godot Engine. Opracowane rozwiązanie wypełnia istniejącą lukę w otwartych repozytoriach edukacyjnych dla niezależnych twórców gier.
@@ -152,7 +249,7 @@ Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli 
 
 \begin{table}[!htbp]
     \centering
-    \caption{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
+    \caption[Podział pracy autorów]{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
     \label{tab:wklad_deweloperow}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}

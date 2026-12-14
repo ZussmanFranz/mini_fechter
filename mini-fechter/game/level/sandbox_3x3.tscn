@@ -84,16 +84,19 @@ corpse_collision_mask = 1
 [node name="Fighter4" parent="NavigationRegion" unique_id=306599396 instance=ExtResource("5_mlo4a")]
 position = Vector2(268, 437)
 team_id = 1
+color_index = 1
 corpse_collision_mask = 1
 
 [node name="Fighter5" parent="NavigationRegion" unique_id=243694956 instance=ExtResource("5_mlo4a")]
 position = Vector2(375, 434)
 team_id = 1
+color_index = 1
 corpse_collision_mask = 1
 
 [node name="Fighter6" parent="NavigationRegion" unique_id=149808405 instance=ExtResource("5_mlo4a")]
 position = Vector2(460, 435)
 team_id = 1
+color_index = 1
 corpse_collision_mask = 1
 
 [node name="MatchResult" parent="." unique_id=1775133293 instance=ExtResource("7_gna7v")]
