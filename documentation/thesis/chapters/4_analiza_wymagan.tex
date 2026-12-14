@@ -7,7 +7,7 @@ Proces tworzenia demonstracyjnej architektury rozpoczął się od sprecyzowania 
 Podstawowym wariantem zastosowania rozwijanego oprogramowania jest jego przeznaczenie dydaktyczno-testowe. Głównym interesariuszem jest niezależny inżynier (twórca gier), pragnący zrozumieć architekturę algorytmu GOAP oraz jej praktyczne zachowanie w złożonych scenariuszach. Aplikacja demonstruje przepływ wyliczeń zachodzących podczas planowania i dynamicznego przełączania celów. Dostarczony, odizolowany moduł planera pozwala na bezpośrednie przeniesienie klas rdzenia GOAP do nowo powstających produkcji w ekosystemie Godot.
 
 \section{Specyfikacja wymagań oprogramowania}
-Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnych (WF) oraz niefunkcjonalnych (WN), w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tabeli \ref{tab:wymagania}.
+Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnych (WF) oraz niefunkcjonalnych (WN), w oparciu o który weryfikowano postępy wytwórcze. Zestawienie zaprezentowano w tab.~\ref{tab:wymagania}.
 
 \begin{table}[!htbp]
     \centering
@@ -23,7 +23,7 @@ Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnyc
         WF2 & Oprogramowanie musi umożliwiać niezależną konfigurację kosztu operacyjnego, warunków początkowych, efektów końcowych oraz walidacji kontekstowej osobno dla każdej zdefiniowanej klasy akcji. \\ \hline
         WF3 & Aplikacja musi implementować modularny, warstwowy tryb deweloperski (ang. \textit{debug overlay}) uruchamiany w trakcie działania programu, z możliwością niezależnego włączania i wyłączania warstw diagnostycznych z poziomu interfejsu użytkownika UI (ang. \textit{user interface}). \\ \hline
         WF4 & Warstwy diagnostyczne trybu deweloperskiego muszą wizualizować w czasie rzeczywistym kluczowe dane decyzyjne agentów: aktywny cel i sekwencję akcji w planie, bieżące fakty stanu świata, poziom oceny ryzyka, wykryte zagrożenia, percepcję oraz aktywne rozkazy, wraz z panelem inspekcji wybranej postaci. \\ \hline
-        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną, interaktywną dokumentację opisującą implementację modułu GOAP w środowisku Godot. \\ \hline
+        WF5 & Repozytorium oprogramowania musi zawierać dedykowaną dokumentację w języku Markdown opisującą architekturę, implementację oraz uruchomienie projektu w środowisku Godot. \\ \hline
         \multicolumn{2}{|c|}{\textit{Wymagania niefunkcjonalne}} \\ \hline
         WN1 & System zostanie zaimplementowany z wykorzystaniem języka GDScript działającego w środowisku silnika Godot Engine (wersja z gałęzi 4.x). \\ \hline
         WN2 & Przeliczanie optymalnego zachowania dla pięciu agentów nie może powodować spadków płynności poniżej 60 FPS (ang. \textit{frames per second}). \\ \hline
@@ -31,7 +31,7 @@ Na podstawie założeń analitycznych zdefiniowano pakiet wymagań funkcjonalnyc
 \end{table}
 
 \section{Kryteria akceptacji systemu}
-Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z mierzalnymi kryteriami akceptacji opisanymi w tabeli \ref{tab:kryteria_akceptacji}.
+Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Definition of Done}), powiązano określone wyżej wymagania z mierzalnymi kryteriami akceptacji opisanymi w tab.~\ref{tab:kryteria_akceptacji}.
 
 \begin{table}[!htbp]
     \centering
@@ -46,7 +46,7 @@ Aby uznać wytwarzane funkcje za ukończone (zgodnie z definicją \textit{Defini
         KA2 & Brak możliwej do wyznaczenia ścieżki planowania lub przekroczenie limitu węzłów skutkuje kontrolowanym przerwaniem procedury bez wyrzucenia błędu krytycznego zatrzymującego aplikację. & WF1 \\ \hline
         KA3 & Przełączenie trybu deweloperskiego aktywuje graficzny interfejs użytkownika GUI (ang. \textit{graphical user interface}) z listą warstw diagnostycznych, a najechanie kursorem na agenta wyświetla aktualny plan, fakty, poziom ryzyka oraz historię przeplanowań bez zakłócania rozgrywki. & WF3, WF4 \\ \hline
         KA4 & Symulacja dla co najmniej 5 agentów zachowuje płynność logiki silnika na poziomie 60 FPS. & WN2 \\ \hline
-        KA5 & Repozytorium GitHub posiada dokumentację w języku Markdown obejmującą zaimplementowany moduł GOAP (planowane uzupełnienie po zakończeniu redakcji pracy). & WF5 \\ \hline
+        KA5 & Repozytorium GitHub posiada dokumentację w języku Markdown obejmującą architekturę, strukturę i sposób uruchomienia zaimplementowanego modułu GOAP. & WF5 \\ \hline
     \end{tabularx}
 \end{table}
 
@@ -57,5 +57,5 @@ Repozytorium kodu utrzymywane było przez członków zespołu w trybie prywatnym
 \begin{itemize}
     \item \textbf{Maj 2026}: Analiza algorytmów (GOAP, BT, FSM), opracowanie dokumentów porównawczych oraz stworzenie prezentacji przedstawiającej te 3 algorytmy.
     \item \textbf{Sierpień -- Listopad 2026}: Projektowanie i implementacja modułu GOAP w języku GDScript, zaprojektowanie i implementacja gry 2D, implementacja trybu deweloperskiego.
-    \item \textbf{Grudzień 2026}: Testy wydajności, uzupełnianie interaktywnej dokumentacji, ostateczna walidacja, opublikowanie repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
+    \item \textbf{Grudzień 2026}: Testy wydajności, opracowanie dokumentacji w języku Markdown, ostateczna walidacja, opublikowanie repozytorium i przygotowanie recenzowanej pracy pisemnej do obrony.
 \end{itemize}

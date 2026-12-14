@@ -1,15 +1,16 @@
 \chapter{Implementacja, testowanie, weryfikacja i walidacja (Yauheni Pyryeu)}
 \label{chap:impl_test}
 
-Niniejszy rozdział szczegółowo omawia implementację modułu GOAP w środowisku demonstracyjnym \texttt{mini\_fechter}: przestrzeń faktów symbolicznych, architekturę sensorów, celów i akcji, zasadę informacyjnej izolacji agenta, cykl wykonawczy \texttt{GoapAgent}, mechanizmy rozkładu obciążenia obliczeniowego w czasie, warstwowy tryb deweloperski oraz zautomatyzowane testy w szkielecie GUT. W końcowej części przedstawiono stanowisko do pomiarów wydajności wraz z miejscem na analizę wykresową oraz weryfikację macierzy wymagań z rozdziału 4.
+Niniejszy rozdział szczegółowo omawia implementację modułu GOAP w środowisku demonstracyjnym \texttt{mini\_fechter}: przestrzeń faktów symbolicznych, architekturę sensorów, celów i akcji, zasadę informacyjnej izolacji agenta, cykl wykonawczy \texttt{GoapAgent}, mechanizmy rozkładu obciążenia obliczeniowego w czasie, warstwowy tryb deweloperski oraz zautomatyzowane testy w szkielecie GUT. W końcowej części przedstawiono stanowisko do pomiarów wydajności wraz z wynikami pomiarów, analizą wykresową oraz weryfikacją macierzy wymagań z rozdziału 4.
 
 \section{Szczegóły implementacji modułu GOAP}
 Implementacja w języku GDScript (Godot Engine 4.x \cite{godot_engine}) została zorganizowana z zachowaniem ścisłej separacji warstw. Rdzeń algorytmu (\texttt{core/goap/}) nie posiada żadnych zależności od klas gry ani drzewa sceny, natomiast warstwa domeny (\texttt{game/ai/}) dostarcza konkretny zestaw sensorów, celów, akcji i rozkazów taktycznych.
 
 \subsection{Przestrzeń faktów i separacja danych ciągłych}
-Symboliczny stan świata (\texttt{WorldState}) operuje wyłącznie prostymi wartościami logicznymi indeksowanymi stałymi \texttt{StringName} zgromadzonymi w klasie \texttt{Facts}. Zastosowano rygorystyczną semantykę dopasowania: brakujący fakt nigdy nie spełnia warunku \texttt{false}, a wartości porównywane są ściśle z uwzględnieniem typu (np. wartość logiczna \texttt{true} nie odpowiada liczbie \texttt{1}). Dzięki temu pominięcie zapisu przez dowolny sensor natychmiast objawia się jako brak planu zamiast prowadzić do ukrytego błędu decyzyjnego. Z kolei wszystkie dane ciągłe i referencje obiektowe (wybrany przeciwnik, jego zapamiętana pozycja, listy zagrożeń i sojuszników, poziom ryzyka \texttt{risk}, wygasający szok po trafieniu \texttt{hit\_shock}, aktywny rozkaz \texttt{Order} oraz wiedza patrolowa \texttt{GangKnowledge}) przechowywane są w \texttt{AgentBlackboard}.
 
-Pełny zbiór dziewięciu faktów symbolicznych wykorzystywanych przez planer zestawiono w tabeli \ref{tab:goap_facts}.
+Choć klasa \texttt{WorldState} w niezależnym rdzeniu \texttt{core/goap/} stanowi ogólny słownik par (\texttt{StringName} $\rightarrow$ \texttt{Variant}), w warstwie domeny \texttt{mini\_fechter} symboliczny stan świata operuje wyłącznie prostymi wartościami logicznymi indeksowanymi stałymi zgromadzonymi w klasie \texttt{Facts}. W samym \texttt{WorldState} zastosowano przy tym rygorystyczną semantykę dopasowania: brakujący fakt nigdy nie spełnia warunku \texttt{false}, a wartości porównywane są ściśle z uwzględnieniem typu (np. wartość logiczna \texttt{true} nie odpowiada liczbie \texttt{1}). Dzięki temu pominięcie zapisu przez dowolny sensor natychmiast objawia się jako brak planu zamiast prowadzić do ukrytego błędu decyzyjnego. Z kolei wszystkie dane ciągłe i referencje obiektowe (wybrany przeciwnik, jego zapamiętana pozycja, listy zagrożeń i sojuszników, poziom ryzyka \texttt{risk}, wygasający szok po trafieniu \texttt{hit\_shock}, aktywny rozkaz \texttt{Order} oraz wiedza patrolowa \texttt{GangKnowledge}) przechowywane są w \texttt{AgentBlackboard}.
+
+Pełny zbiór dziewięciu faktów symbolicznych wykorzystywanych przez planer zestawiono w tab.~\ref{tab:goap_facts}.
 
 \begin{table}[!htbp]
     \centering
@@ -64,7 +65,7 @@ Wiarygodność zachowań sterowanych przez GOAP wymaga, aby agent podejmował de
 \textbf{Jedynym świadomym wyjątkiem} od ścisłej izolacji informacyjnej jest algorytm sprawdzania grafu ulic podczas patrolu (\texttt{GangKnowledge} w połączeniu z \texttt{PatrolSensor} i \texttt{PatrolAction}). Każdy oddział współdzieli jedną instancję \texttt{GangKnowledge} przechowującą czasy ostatnich wizyt w węzłach grafu \texttt{StreetGraph}: gdy dowolny wojownik sprawdzi dane skrzyżowanie lub zaułek, znacznik świeżości tego węzła aktualizuje się natychmiast dla całej drużyny. Rozwiązanie to stanowi celowy kompromis projektowy -- pozwala uniknąć zbędnego dublowania tras patrolowych przez sojuszników bez rozbudowywania protokołu komunikacji głosowej o okresową synchronizację topologii mapy, przy zachowaniu pełnej nietelepatyczności w całej warstwie walki, oceny zagrożeń i wykonywania rozkazów.
 
 \subsection{Hierarchia celów (\texttt{GoapGoal}) i dynamiczne priorytety}
-Zamiast sztywnej maszyny trybów, decyzje agenta wyłaniają się z dynamicznej rywalizacji siedmiu celów ocenianych przez \texttt{GoapPlanner.\allowbreak plan\_best()} (tabela \ref{tab:goap_goals}).
+Zamiast sztywnej maszyny trybów, decyzje agenta wyłaniają się z dynamicznej rywalizacji siedmiu celów ocenianych przez \texttt{GoapPlanner.\allowbreak plan\_best()} (tab.~\ref{tab:goap_goals}).
 
 \begin{table}[!htbp]
     \centering
@@ -88,7 +89,7 @@ Zamiast sztywnej maszyny trybów, decyzje agenta wyłaniają się z dynamicznej 
 Dla celów defensywnych (\texttt{HoldOrderGoal} i \texttt{EscortOrderGoal}) zastosowano ciągłą funkcję priorytetu zależną od dystansu $d$ do punktu zakotwiczenia: w strefie komfortu utrzymuje się bazowa waga, pomiędzy strefą komfortu a promieniem smyczy rośnie liniowo (przewyższając typową agresję), a po przekroczeniu smyczy narasta dalej wraz z premią histerezy powrotu, zapobiegając porzucaniu formacji w pogoni za odległym przeciwnikiem. Jednocześnie, jeśli znany przeciwnik wejdzie w promień ochrony posterunku lub VIP-a, priorytet powrotu ulega złagodzeniu, umożliwiając natychmiastową walkę w obronie wyznaczonej strefy.
 
 \subsection{Zestaw akcji (\texttt{GoapAction}) i emergentna kompozycja planów}
-Jedną z najważniejszych korzyści inżynierskich zaobserwowanych w projekcie była wysoka łatwość projektowania i testowania pojedynczych akcji. Każda z ośmiu akcji (tabela \ref{tab:goap_actions}) zamyka lokalną mechanikę ruchu, walki lub utrzymania pozycji w izolowanej klasie, nie znając pozostałych akcji ani celów.
+Jedną z najważniejszych korzyści inżynierskich zaobserwowanych w projekcie była wysoka łatwość projektowania i testowania pojedynczych akcji. Każda z ośmiu akcji (tab.~\ref{tab:goap_actions}) zamyka lokalną mechanikę ruchu, walki lub utrzymania pozycji w izolowanej klasie, nie znając pozostałych akcji ani celów.
 
 \begin{table}[!htbp]
     \centering
@@ -118,7 +119,7 @@ Dzięki deklaratywnemu powiązaniu przez fakty \texttt{WorldState}, planer \text
 \end{itemize}
 
 \subsection{Cykl wykonawczy \texttt{GoapAgent} i rozłożenie obciążenia w czasie}
-Klasa \texttt{GoapAgent} zarządza cyklem życia planów każdego wojownika. Pełny przebieg sensorów i ocena potrzeby przeplanowania odbywają się w stałych odstępach \texttt{think\_interval} (domyślnie $0{,}2\text{ s}$), a ponadto natychmiastowo przy porażce lub ukończeniu bieżącej akcji oraz zmianie rozkazu. Przeplanowanie rejestruje swoją przyczynę w kołowym dzienniku diagnostycznym (\texttt{no\_plan}, \texttt{action\_failed}, \texttt{preconditions\_broken}, \texttt{goal\_unmet}, \texttt{better\_goal}). Dwa detale wykonawcze okazały się kluczowe dla płynności zachowania:
+Klasa \texttt{GoapAgent} zarządza cyklem życia planów każdego wojownika. Pełny przebieg sensorów i ocena potrzeby przeplanowania odbywają się w stałych odstępach \texttt{think\_interval} (domyślnie $0{,}2\text{ s}$), a ponadto natychmiastowo przy porażce lub ukończeniu bieżącej akcji oraz zmianie rozkazu. Przeplanowanie rejestruje swoją przyczynę w kołowym dzienniku diagnostycznym (m.in. \texttt{no\_plan}, \texttt{action\_failed}, \texttt{preconditions\_broken}, \texttt{goal\_unmet}, \texttt{better\_goal}). Dwa detale wykonawcze okazały się kluczowe dla płynności zachowania:
 \begin{enumerate}
     \item \textbf{Ochrona akcji nieprzerywalnych:} gdy w trakcie zamachu (\texttt{AttackAction} w stanie \texttt{WINDUP}, gdzie \texttt{is\_interruptible()} zwraca \texttt{false}) pojawi się cel o wyższym priorytecie (np. nagłe zagrożenie), żądanie przeplanowania zostaje zapamiętane i zrealizowane w pierwszej klatce po zakończeniu zamachu bez czekania na kolejny pełny interwał myślenia.
     \item \textbf{Zachowanie ciągłości aktywnego kroku:} jeśli w wyniku przeplanowania nowy plan zaczyna się od tej samej instancji akcji, która aktualnie trwa, agent nie wywołuje sekwencji \texttt{exit()}/\texttt{enter()}, unikając niepotrzebnego resetu ścieżek nawigacji i timerów.
@@ -265,8 +266,8 @@ Pomiar objął $33\,733$ odstępy między klatkami w~160 próbach. Wszystkie pr�
         WF1 & KA1, KA2 & Zestaw testów jednostkowych \texttt{test\_goap\_planner.gd} i \texttt{test\_goap\_agent.gd} (optymalność, brak ścieżki, limity głębokości i węzłów). & Spełnione \\ \hline
         WF2 & KA1 & Testy niezależnych akcji (\texttt{tests/\allowbreak game/\allowbreak ai/\allowbreak actions/}) oraz strojenie kosztów w zasobie \texttt{AgentTuning}. & Spełnione \\ \hline
         WF3, WF4 & KA3 & Testy \texttt{test\_debug\_overlay.gd} oraz weryfikacja manualna 14 warstw diagnostycznych i panelu inspekcji w trakcie działania gry i pauzy taktycznej. & Spełnione \\ \hline
-        WF5 & KA5 & Przygotowanie otwartego repozytorium \cite{mini_fechter_repo} i uzupełnienie dokumentacji Markdown po zakończeniu redakcji pracy. & Spełnione \\ \hline
+        WF5 & KA5 & Przygotowanie otwartego repozytorium \cite{mini_fechter_repo} wraz z dokumentacją techniczną w języku Markdown (\texttt{README.md} oraz instrukcje odtworzenia eksperymentów). & Spełnione \\ \hline
         WN1 & -- & Implementacja całości systemu w języku GDScript w silniku Godot 4.x. & Spełnione \\ \hline
-        WN2 & KA4 & Dla pięciu agentów żaden odstęp między klatkami nie przekroczył $1/60$~s w~40 próbach łącznie (sekcja~\ref{sec:wydajnosc_goap}). & Spełnione \\ \hline
+        WN2 & KA4 & Dla pięciu agentów żaden odstęp między klatkami nie przekroczył $1/60$~s w~40 próbach łącznie (podrozdział~\ref{sec:wydajnosc_goap}). & Spełnione \\ \hline
     \end{tabularx}
 \end{table}
