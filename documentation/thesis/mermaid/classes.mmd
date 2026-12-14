@@ -1,0 +1,163 @@
+---
+config:
+  theme: default
+  layout: elk
+  elk:
+    mergeEdges: false
+    nodePlacementStrategy: LINEAR_SEGMENTS
+  class:
+    hideEmptyMembersBox: true
+---
+classDiagram
+    direction TB
+
+    class AIController {
+        <<kontroler postaci>>
+    }
+
+    namespace Core_GOAP {
+        class GoapPlanner
+        class SearchNode {
+            <<klasa wewnętrzna>>
+        }
+        class WorldState
+        class GoapPlan
+        class GoapAction {
+            <<abstract>>
+        }
+        class GoapGoal {
+            <<abstract>>
+        }
+    }
+
+    namespace Game_AI {
+        class GoapAgent
+        class AgentBlackboard
+        class AgentTuning {
+            <<Resource>>
+        }
+        class GangKnowledge
+        class AgentSensor {
+            <<abstract>>
+        }
+        class Order {
+            <<abstract>>
+        }
+        class OrderGoal {
+            <<abstract>>
+        }
+
+        class Sensory {
+            <<5 implementacji>>
+            TargetSensor
+            CombatSensor
+            DangerSensor
+            PatrolSensor
+            OrderSensor
+        }
+
+        class Akcje {
+            <<8 implementacji>>
+            ApproachAction
+            AttackAction
+            WaitAction
+            GuardAction
+            RetreatAction
+            PatrolAction
+            MoveToOrderAction
+            HoldStationAction
+        }
+
+        class CeleBazowe {
+            <<4 implementacje>>
+            KillGoal
+            SurviveGoal
+            PatrolGoal
+            IdleGoal
+        }
+
+        class CeleRozkazowe {
+            <<3 implementacje>>
+            HoldOrderGoal
+            EscortOrderGoal
+            AttackOrderGoal
+        }
+
+        class Rozkazy {
+            <<3 implementacje>>
+            HoldOrder
+            AttackOrder
+            EscortOrder
+        }
+
+        class Facts {
+            <<rejestr kluczy StringName>>
+        }
+    }
+
+    %% === Rdzeń core/goap/ ===
+    GoapPlanner *-- SearchNode : węzły A*
+    GoapPlanner ..> WorldState : przeszukuje A*
+    GoapPlanner ..> GoapPlan : tworzy
+    GoapPlanner ..> GoapGoal
+    GoapPlanner ..> GoapAction
+    GoapPlan o-- GoapAction
+    GoapPlan --> GoapGoal
+
+    %% === Granica Core_GOAP -> Game_AI ===
+    GoapPlanner --* GoapAgent
+    WorldState --* GoapAgent
+    GoapGoal --o GoapAgent
+    GoapAction --o GoapAgent
+    WorldState <.. AgentSensor : zapisuje fakty
+    GoapAction <|-- Akcje
+    GoapGoal <|-- CeleBazowe
+    GoapGoal <|-- OrderGoal
+
+    %% === Punkt wejścia i koordynacja w game/ai/ ===
+    AIController *-- GoapAgent
+    GoapAgent *-- AgentBlackboard
+    GoapAgent --> AgentTuning
+    GoapAgent o-- AgentSensor
+
+    %% === Kontekst, sensory i rozkazy ===
+    AgentBlackboard --> Order
+    AgentBlackboard --> GangKnowledge
+    AgentSensor ..> AgentBlackboard : dane<br/>kontekstowe
+    OrderGoal ..> Order : odczytuje rozkaz
+
+    %% === Dziedziczenie w warstwie domeny ===
+    AgentSensor <|-- Sensory
+    OrderGoal <|-- CeleRozkazowe
+    Order <|-- Rozkazy
+
+    %% === Wspólny słownik kluczy ===
+    Sensory ..> Facts : klucze faktów
+    Akcje ..> Facts : klucze faktów
+    CeleBazowe ..> Facts : klucze faktów
+    CeleRozkazowe ..> Facts : klucze faktów
+
+    %% === Kolorystyka spójna z rys. 5.1 ===
+    style AIController fill:#fef3c7,stroke:#b45309,stroke-width:1.5px,color:#111
+
+    style GoapPlanner fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111
+    style SearchNode fill:#d7f3e3,stroke:#2d7a4d,stroke-width:1.5px,color:#111
+    style WorldState fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111
+    style GoapPlan fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111
+    style GoapAction fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111
+    style GoapGoal fill:#d7f3e3,stroke:#2d7a4d,stroke-width:2px,color:#111
+
+    style GoapAgent fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#111
+    style AgentBlackboard fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style AgentTuning fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style GangKnowledge fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style AgentSensor fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style Order fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style OrderGoal fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+    style Facts fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#111
+
+    style Sensory fill:#ffedd5,stroke:#c2410c,stroke-width:1.5px,color:#111
+    style Akcje fill:#ffedd5,stroke:#c2410c,stroke-width:1.5px,color:#111
+    style CeleBazowe fill:#ffedd5,stroke:#c2410c,stroke-width:1.5px,color:#111
+    style CeleRozkazowe fill:#ffedd5,stroke:#c2410c,stroke-width:1.5px,color:#111
+    style Rozkazy fill:#ffedd5,stroke:#c2410c,stroke-width:1.5px,color:#111

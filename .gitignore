@@ -66,3 +66,5 @@ mono_crash.*.json
 
 *.loa
 *.bbl-SAVE-ERROR
+
+/build

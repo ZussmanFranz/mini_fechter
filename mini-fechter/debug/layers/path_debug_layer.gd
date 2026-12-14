@@ -8,6 +8,7 @@ const WIDTH := 2.0
 
 func _init() -> void:
 	display_name = "Paths"
+	enabled = false
 
 
 func _draw_layer() -> void:

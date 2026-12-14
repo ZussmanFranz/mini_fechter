@@ -24,6 +24,9 @@ signal hit_received(hit: HitData, outcome: HitOutcome)
 
 @export var stats: CharacterStats
 @export var team_id: int = 0
+@export var color_index: int = 0
+## True for a band's captain (player captain or enemy band leader).
+@export var is_captain: bool = false
 ## Controller placed in the editor. Must be a child of this character.
 ## Read once in _ready(); at runtime use set_controller() instead.
 @export var initial_controller: CharacterController
@@ -40,6 +43,8 @@ signal hit_received(hit: HitData, outcome: HitOutcome)
 @export var navigation: NavigationComponent
 ## Optional: only characters that need to know who they see.
 @export var perception: PerceptionComponent
+## Optional: communication with allies.
+@export var comms: CommsComponent
 
 ## Normalized direction the character is looking at.
 ## Written only by the locomotion component, read by everyone else.
@@ -78,6 +83,10 @@ func _ready() -> void:
 		navigation.setup(self)
 	if perception != null:
 		perception.setup(self)
+		perception.character_spotted.connect(_on_perception_character_spotted)
+	if comms != null:
+		comms.setup(self)
+		comms.message_received.connect(_on_comms_message_received)
 
 	# A controller set from code before _ready() wins over the editor one.
 	if _controller == null and initial_controller != null:
@@ -97,11 +106,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if perception != null:
 		perception.tick(delta)
+	if comms != null:
+		comms.tick(delta)
 	if navigation != null:
 		navigation.tick(delta)
 	if _controller != null and _controller.enabled:
 		_controller.tick(delta)
-	_update_guard(delta)
+	_update_guard()
 	if locomotion != null:
 		locomotion.tick(delta)
 	if combat != null:
@@ -117,20 +128,26 @@ func is_alive() -> bool:
 	return health == null or health.is_alive()
 
 
+## Whether a hit from attacker_position would meet this character's raised
+## guard. Stamina is not considered: a guard that meets a hit may still break.
+func can_block_from(attacker_position: Vector2) -> bool:
+	if combat == null or stats == null or not combat.is_guarding():
+		return false
+	return CombatComponent.is_in_guard_arc(
+			facing, attacker_position - global_position, stats.guard_arc)
+
+
 # === Actions ===
 # High-level actions coordinate several components, so the player and the AI
 # go through the same rules instead of each re-implementing them.
 
-## Starts the current attack if the character is ready and can pay for it.
-## Returns true if the attack started.
+## Starts the current attack if the character can swing and can pay for it.
+## Attacking out of the guard drops it and adds guard_exit_time to windup;
+## failing the stamina check keeps the guard intact.
 func try_attack() -> bool:
 	if not is_alive() or combat == null or stamina == null:
 		return false
-	# Attacking out of the guard lowers it; if the attack cannot start, it is
-	# raised again next frame as long as the controller still wants it.
-	combat.stop_guard()
-	# Check readiness first so stamina is never spent on an attack that cannot start.
-	if not combat.is_ready():
+	if not combat.can_start_attack():
 		return false
 	var attack := combat.attack
 	if not stamina.try_spend(attack.stamina_cost):
@@ -142,7 +159,7 @@ func try_attack() -> bool:
 
 ## Wish to hold the guard up (true) or down (false). Kept until changed, like
 ## movement intent. The guard rises only when the character can raise it:
-## not attacking, not stunned, not exhausted.
+## not attacking, not exiting guard, not stunned, not exhausted.
 func set_guarding(value: bool) -> void:
 	_wants_guard = value
 
@@ -168,7 +185,22 @@ func receive_hit(hit: HitData) -> HitOutcome:
 	hit_received.emit(hit, outcome)
 	if health != null and outcome.health_damage > 0.0:
 		health.take_damage(hit, outcome.health_damage)
+	if is_alive() and (outcome.result == HitOutcome.Result.HIT
+			or outcome.result == HitOutcome.Result.GUARD_BROKEN):
+		call_for_help(hit.source)
 	return outcome
+
+## Entry point for a voice message from an ally.
+func receive_comms(message: CommsMessage) -> bool:
+	if not is_alive() or comms == null:
+		return false
+	return comms.receive_message(message)
+
+
+## Shouts for help to nearby allies, optionally naming the threat.
+func call_for_help(threat: Character = null) -> void:
+	if is_alive() and comms != null:
+		comms.broadcast_help_needed(threat)
 
 
 # === Controller ===
@@ -200,6 +232,20 @@ func set_controller(new_controller: CharacterController) -> void:
 
 func _on_health_died() -> void:
 	_die()
+	
+
+func _on_perception_character_spotted(other: Character) -> void:
+	if comms != null and GameState.are_enemies(team_id, other.team_id):
+		comms.broadcast_enemy_spotted(other)
+
+
+func _on_comms_message_received(message: CommsMessage) -> void:
+	if perception == null:
+		return
+	var subject := message.subject
+	if subject != null and is_instance_valid(subject) and subject.is_alive() \
+			and GameState.are_enemies(team_id, subject.team_id):
+		perception.report_character(subject, message.position, message.age)
 
 
 # === Private ===
@@ -212,6 +258,8 @@ func _die() -> void:
 		combat.cancel()
 	if navigation != null:
 		navigation.deactivate()
+	if perception != null:
+		perception.deactivate()
 	_wants_guard = false
 	if _controller != null:
 		# Disabling also releases the controller's movement and aim intent.
@@ -219,6 +267,8 @@ func _die() -> void:
 	if locomotion != null:
 		# No velocity reset: a character that dies running slides to a stop.
 		locomotion.stop()
+	if comms != null:
+		comms.clear()
 	# Deferred: death can happen in the middle of another character's physics
 	# query (its strike), and collision should not change under that query.
 	set_deferred(&"collision_layer", 0)
@@ -234,20 +284,20 @@ func _tick_corpse(delta: float) -> void:
 
 
 ## Raises, holds or lowers the guard according to _wants_guard, and applies
-## its costs: stamina drain (which also pauses regeneration) and slower movement.
-func _update_guard(delta: float) -> void:
+## its penalties: slower stamina regeneration and slower movement.
+func _update_guard() -> void:
 	if combat == null or stats == null:
 		return
 	var can_hold := stamina == null or not stamina.is_exhausted()
 	if _wants_guard and can_hold:
-		# Fails quietly while attacking or stunned; retried next frame.
+		# Fails quietly while attacking, exiting guard or stunned; retried next frame.
 		combat.start_guard()
 	else:
 		combat.stop_guard()
 
 	var guarding := combat.is_guarding()
-	if guarding and stamina != null:
-		stamina.drain(stats.guard_stamina_drain * delta)
+	if stamina != null:
+		stamina.regen_multiplier = stats.guard_stamina_regen_multiplier if guarding else 1.0
 	if locomotion != null:
 		locomotion.speed_multiplier = stats.guard_move_multiplier if guarding else 1.0
 

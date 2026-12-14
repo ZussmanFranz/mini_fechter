@@ -1,51 +1,166 @@
-\chapter{Projekt systemu}
+\chapter{Projekt systemu (Yauheni Pyryeu)}
 \label{chap:system_design}
 
-W niniejszym rozdziale ujęto formalny opis projektowy warstwy logicznej oraz interfejsu. Zaprezentowano schematy UML oraz procedury pseudokodu definiujące ramy działania algorytmu wyliczającego zadania w wyizolowanej przestrzeni komponentów strukturalnych.
+W niniejszym rozdziale ujęto formalny opis projektowy warstwy logicznej systemu GOAP oraz jego integracji z prototypowym środowiskiem 2D. Zaprezentowano architekturę warstwową, model obiektowy w notacji UML oraz formalny pseudokod algorytmów wyszukiwania planu i wyboru celu.
 
 \section{Architektura systemu i przepływ danych}
-Topologia rozwiązania zakłada wyraźne odizolowanie klasycznych procedur aktualizacji obiektu w świecie fizycznym silnika Godot od skryptów analizujących logikę najniższego kosztu. Agent połączony jest za pomocą sygnałów środowiskowych z globalnym rejestrem wiedzy. 
+Kluczowym założeniem projektowym była ścisła izolacja warstwy algorytmicznej planowania od logiki gry i silnika fizycznego Godot. System podzielono na cztery wyraźnie rozgraniczone warstwy odpowiedzialności (rys.~\ref{fig:architektura}):
+\begin{enumerate}
+    \item \textbf{Rdzeń GOAP (\texttt{core/goap/})} -- całkowicie niezależny od dziedziny gry zestaw klas opartych na \texttt{RefCounted} (\texttt{WorldState}, \texttt{GoapAction}, \texttt{GoapGoal}, \texttt{GoapPlan}, \texttt{GoapPlanner}). Klasy te nie importują żadnych struktur gry ani węzłów sceny; obiekt agenta przekazywany jest wyłącznie jako ogólna referencja \texttt{Object}, dzięki czemu rdzeń może zostać przeniesiony do dowolnego projektu w silniku Godot lub testowany jednostkowo w pełnej izolacji.
+    \item \textbf{Warstwa decyzyjna domeny (\texttt{game/ai/})} -- konkretna konfiguracja agenta taktycznego: zarządca cyklu myślenia \texttt{GoapAgent}, tablica danych ciągłych \texttt{AgentBlackboard} (obejmująca również współdzieloną pamięć patrolową \texttt{GangKnowledge} oraz aktywny rozkaz \texttt{Order}), rejestr stałych symbolicznych \texttt{Facts} (9 faktów logicznych), zasób strojenia \texttt{AgentTuning} oraz zestawy wymiennych sensorów (\texttt{AgentSensor}), celów (\texttt{GoapGoal}), akcji (\texttt{GoapAction}) i polimorficznych rozkazów (\texttt{Order}).
+    \item \textbf{Warstwa postaci i środowiska (\texttt{game/characters/}, \texttt{game/level/})} -- komponentowy model postaci (\texttt{Character}) oddzielający kontroler decyzyjny (\texttt{AIController}, \texttt{PlayerController}) od komponentów wykonawczych i zmysłowych (\texttt{LocomotionComponent}, \texttt{NavigationComponent} oparty na siatce NavMesh, \texttt{CombatComponent}, \texttt{HealthComponent}, \texttt{StaminaComponent}, \texttt{PerceptionComponent} oraz \texttt{CommsComponent}), uzupełniony o topologię poziomu w postaci grafu ulic \texttt{StreetGraph}. Sensory bojowe czytają informacje o świecie wyłącznie z lokalnego \texttt{PerceptionComponent}, co eliminuje zjawisko „telepatii” AI.
+    \item \textbf{Warstwa diagnostyki i interakcji (\texttt{debug/}, \texttt{game/ui/})} -- warstwowa nakładka deweloperska \texttt{DebugOverlay} (14 warstw dziedziczących po \texttt{DebugLayer} i \texttt{AgentDebugLayer}), działająca wyłącznie w trybie odczytu (ang. \textit{read-only}), oraz kontroler pauzy taktycznej \texttt{TacticalPauseController}, służący jedynie jako zewnętrzne źródło rozkazów wstrzykiwanych do tablicy \texttt{AgentBlackboard}.
+\end{enumerate}
 
-\begin{figure}[h]
+Przepływ danych w pojedynczym cyklu decyzyjnym zamyka się w pętli \textit{percepcja -- planowanie -- wykonanie}, wyzwalanej co klatkę fizyki przez \texttt{AIController.\allowbreak tick(delta)}. W kroku percepcji potok pięciu sensorów (\texttt{Target} $\rightarrow$ \texttt{Combat} $\rightarrow$ \texttt{Danger} $\rightarrow$ \texttt{Patrol} $\rightarrow$ \texttt{Order}) odczytuje lokalny stan komponentów postaci (\texttt{PerceptionComponent}, \texttt{CommsComponent}, \texttt{CombatComponent}, \texttt{HealthComponent}, \texttt{StaminaComponent}), tworząc świeżą instancję \texttt{WorldState} wypełnioną 9 faktami logicznymi zdefiniowanymi w \texttt{Facts} oraz zapisując dane ciągłe i referencje obiektowe (wybrany cel, listę zagrożeń, poziom ryzyka \texttt{risk}, impuls \texttt{hit\_shock}) w \texttt{AgentBlackboard}. Następnie \texttt{GoapAgent}, wymieniając kontekst z tablicą \texttt{AgentBlackboard}, ocenia potrzebę przeplanowania i w razie konieczności zleca \texttt{GoapPlanner.\allowbreak plan\_best()}, przekazując stan początkowy $s_0$ oraz definicje celów, akcji, progów i kluczy z warstwy domeny. Bezstanowy rdzeń \texttt{core/goap/} wyznacza i zwraca najtańszy plan \texttt{GoapPlan}, zachowując pełną niezależność od silnika i logiki gry. Podczas wykonywania planu krok po kroku akcje przekazują do warstwy postaci wyłącznie wysokopoziomowe intencje: osobno intencje ruchu i celowania (\texttt{move\_to}, \texttt{look\_target}) do \texttt{NavigationComponent} i \texttt{LocomotionComponent} oraz intencje walki (\texttt{try\_attack}, \texttt{set\_guarding}) do komponentów bojowych (\texttt{CombatComponent}, \texttt{StaminaComponent}).
+
+Warstwa czwarta pozostaje odseparowana od pętli planowania: \texttt{TacticalPauseController} może jedynie wstrzykiwać rozkazy (\texttt{Hold}, \texttt{Attack}, \texttt{Escort}) do tablicy \texttt{AgentBlackboard} poprzez \texttt{AIController.\allowbreak set\_order()}, natomiast \texttt{DebugOverlay} pobiera dane z \texttt{GoapAgent} oraz komponentów \texttt{PerceptionComponent} i \texttt{CommsComponent} wyłącznie w trybie odczytu (\textit{read-only}) na potrzeby wizualizacji diagnostycznej. Jedynym połączeniem oznaczonym na rys.~\ref{fig:architektura} linią przerywaną jest celowy wyjątek od ścisłej izolacji informacyjnej -- udostępnianie węzłów \texttt{StreetGraph} w tablicy \texttt{AgentBlackboard} w ramach współdzielonej pamięci patrolowej \texttt{GangKnowledge}.
+
+\begin{figure}[!htbp]
     \centering
-    % Wstaw do folderu images odpowiedni diagram zapisany jako architektura.png
-    \includegraphics[width=0.8\textwidth]{images/architektura.png}
-    \caption{Diagram architektury komponentów modułu GOAP i środowiska węzłów}
+    \includegraphics[
+        width=\textwidth,
+        height=0.83\textheight,
+        keepaspectratio
+    ]{images/architektura.png}
+    \caption{Architektura czterowarstwowa systemu oraz przepływ danych w cyklu decyzyjnym agenta GOAP}
     \label{fig:architektura}
 \end{figure}
-
-Jak ukazuje rys. \ref{fig:architektura}, dane transmitowane są pomiędzy węzłami decyzyjnymi agenta a bazą środowiskową. Sygnały wysyłane z interfejsu trybu deweloperskiego modyfikują klasę środowiska bezpośrednio, omijając kolejkę fizyki, co zapewnia zjawisko natychmiastowego przerwania wykonywanej uprzednio pracy przez agenta.
-
-\section{Diagram przypadków użycia}
-Moduł trybu deweloperskiego w środowisku wirtualnym przewiduje rolę dla określonego aktora (inżyniera lub gracza-testera). Zbiór dopuszczalnych interakcji z aplikacją zilustrowano w notacji diagramu przypadków użycia UML na rys. \ref{fig:usecases}.
-
-\begin{figure}[h]
-    \centering
-    % Wstaw diagram usecases.png
-    \includegraphics[width=0.8\textwidth]{images/kawunia.png}
-    \caption{Diagram przypadków użycia w aplikacji demonstracyjnej i trybie deweloperskim}
-    \label{fig:usecases}
-\end{figure}
-
-TODO
+\FloatBarrier
 
 \section{Modelowanie obiektów i diagram klas}
-Wydzielenie struktur klasowych jest niezbędnym etapem planowania modelu sztucznej inteligencji. Struktura zaimplementowana w języku GDScript odzwierciedla relacje zaprezentowane na diagramie klas (rys. \ref{fig:klasy}). 
+Wyodrębnienie przejrzystych struktur klasowych stanowi fundament modularności systemu GOAP \cite{orkin_goap}. Wszystkie elementy rdzenia i logiki AI rozdzielono na niezależne, niewielkie klasy o pojedynczej odpowiedzialności, co zilustrowano na uproszczonym diagramie klas w notacji UML (rys.~\ref{fig:klasy}). Zgodnie z założeniem separacji warstw z pakietu \texttt{Core\_GOAP} nie wychodzi żadna zależność w stronę warstwy gry; jedynym punktem wejścia od strony postaci jest \texttt{AIController}, który zarządza instancją \texttt{GoapAgent}. Dla zachowania czytelności konkretne klasy domenowe pogrupowano w pięć bloków implementacyjnych odpowiadających poszczególnym hierarchiom dziedziczenia.
 
-\begin{figure}[h]
-    \centering
-    % Wstaw diagram klasy.png
-    \includegraphics[width=0.8\textwidth]{images/kawunia.png}
-    \caption{Diagram klas modułu odpowiedzialnego za generowanie sekwencji logiki działania}
-    \label{fig:klasy}
-\end{figure}
-
+Najważniejsze klasy systemu oraz relacje między nimi:
 \begin{itemize}
-    \item \texttt{GOAPPlanner} – centralny komponent planowania. Pobiera \texttt{action\_pool} oraz stan początkowy, zwracając uporządkowaną tablicę referencji akcji poprzez metodę \texttt{plan\_action\_chain()}.
-    \item \texttt{GOAPAction} – reprezentuje wyizolowany wycinek zachowania. Definiuje zmienną \texttt{cost} (waga używana przez algorytm), warunki wstępne \texttt{preconditions} oraz przewidywane rezultaty \texttt{effects}.
-    \item \texttt{WorldState} – przechowująca stan świata struktura operująca tablicami asocjacyjnymi.
+    \item \textbf{\texttt{WorldState}} i \textbf{\texttt{Facts}} -- pierwsza z klas należy do niezależnego rdzenia \texttt{core/goap/} i stanowi ogólny, bezdziedzinowy słownik par (\texttt{StringName} $\rightarrow$ \texttt{Variant}) z metodami sprawdzania warunków (\texttt{satisfies()}), zliczania niespełnionych faktów (\texttt{count\_unsatisfied()}), niemutowalnego nakładania efektów (\texttt{applied()}) oraz wyznaczania kanonicznego klucza stanu (\texttt{get\_key()}). Z kolei \texttt{Facts} należy wyłącznie do warstwy domeny \texttt{game/ai/} i definiuje wspólny rejestr stałych kluczy \texttt{StringName} konkretnej gry; korzystają z niego wszystkie konkretne sensory (zapisujące fakty do \texttt{WorldState}), akcje (określające warunki wstępne i efekty) oraz cele (określające stan pożądany), dzięki czemu sam \texttt{WorldState} pozostaje całkowicie wolny od zależności domenowych.
+    \item \textbf{\texttt{GoapAction}} -- abstrakcyjna klasa bazowa pojedynczego kroku planu (8 implementacji domenowych). Definiuje słowniki \texttt{preconditions} oraz \texttt{effects}, metody planistyczne \texttt{is\_valid()} i \texttt{get\_cost()} (pozwalające uzależnić koszt akcji od kontekstu bez mnożenia klas) oraz cykl wykonania: \texttt{enter()}, \texttt{tick()} (zwracający \texttt{RUNNING}, \texttt{SUCCEEDED} lub \texttt{FAILED}), \texttt{exit()} i flagę przerywalności \texttt{is\_interruptible()}.
+    \item \textbf{\texttt{GoapGoal}} oraz \textbf{\texttt{OrderGoal}} -- abstrakcyjna klasa bazowa celu określająca pożądany podzbiór faktów (\texttt{get\_desired\_state()}), dynamiczny priorytet (\texttt{get\_priority()}) oraz warunek istotności (\texttt{is\_valid()}). Cztery cele bazowe (\texttt{KillGoal}, \texttt{SurviveGoal}, \texttt{PatrolGoal}, \texttt{IdleGoal}) dziedziczą bezpośrednio po \texttt{GoapGoal}, natomiast trzy cele rozkazowe (\texttt{HoldOrderGoal}, \texttt{EscortOrderGoal}, \texttt{AttackOrderGoal}) dziedziczą po wspólnej klasie pośredniej \texttt{OrderGoal}.
+    \item \textbf{\texttt{GoapPlan}} -- obiekt wyniku planowania przechowujący flagę znalezienia planu (\texttt{is\_found}), uporządkowaną listę akcji (\texttt{actions}), całkowity koszt (\texttt{total\_cost}), docelowy obiekt \texttt{GoapGoal} oraz metryki diagnostyczne (\texttt{nodes\_expanded}, \texttt{hit\_limit}).
+    \item \textbf{\texttt{GoapPlanner}} (z klasą wewnętrzną \textbf{\texttt{SearchNode}}) -- bezstanowy planer przeszukujący graf stanów metodą A* (\texttt{plan()}) oraz realizujący wybór celu z histerezą (\texttt{plan\_best()}). Podczas przeszukiwania tworzy wewnętrzne węzły \texttt{SearchNode} przechowujące stan, koszt rzeczywisty $g$, oszacowanie $f$, głębokość oraz odnośnik do rodzica na potrzeby rekonstrukcji ścieżki.
+    \item \textbf{\texttt{GoapAgent}} -- koordynator czasu wykonania przypisany do każdego agenta AI (tworzony przez \texttt{AIController}). Zarządza okresowym uruchamianiem potoku pięciu sensorów dziedziczących po \texttt{AgentSensor}, wywołuje planer wyłącznie w uzasadnionych momentach (zmiana celu, porażka akcji, złamanie warunków wstępnych), nadzoruje wykonywanie bieżącego kroku i prowadzi kołowy dziennik przyczyn przeplanowania na potrzeby diagnostyki.
+    \item \textbf{\texttt{AgentBlackboard}} oraz \textbf{\texttt{AgentTuning}} -- pierwsza klasa gromadzi dane kontekstowe zapisywane przez sensory, które nie należą do dyskretnego, symbolicznego \texttt{WorldState}: zarówno wielkości ciągłe (współrzędne celu, poziom ryzyka \texttt{risk}, wygasający impuls szoku \texttt{hit\_shock}), jak i referencje obiektowe (wybrany przeciwnik, listy zagrożeń i sojuszników, aktywny rozkaz \texttt{Order} oraz współdzielona wiedza patrolowa \texttt{GangKnowledge}); druga stanowi zasób \texttt{Resource} centralizujący wszystkie progi, koszty i wagi strojenia AI.
+    \item \textbf{\texttt{Order}} (\texttt{HoldOrder}, \texttt{AttackOrder}, \texttt{EscortOrder}) -- polimorficzna hierarchia obiektów rozkazów taktycznych przechowujących dane i reguły samego rozkazu (ważność, punkt zakotwiczenia, promień ochrony, premię priorytetu celów dla \texttt{TargetSensor} oraz warunek zakończenia). Oddzielenie danych rozkazu (\texttt{Order}) od celów planera (\texttt{OrderGoal}) sprawia, że klasy \texttt{OrderGoal} pełnią jedynie rolę adapterów odczytujących aktywny rozkaz z \texttt{AgentBlackboard} i przeliczających go na dynamiczny priorytet oraz pożądany fakt w \texttt{GoapPlanner}.
 \end{itemize}
 
-\section{Pseudokod algorytmu planowania A-star}
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[
+        width=\textwidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{images/klasy.png}
+    \caption{Uproszczony diagram klas UML rdzenia GOAP oraz warstwy agenta taktycznego}
+    \label{fig:klasy}
+\end{figure}
+\FloatBarrier
 
-TODO
+\section{Pseudokod algorytmu planowania A*}
+Planer \texttt{GoapPlanner} realizuje przeszukiwanie w przód (ang. \textit{forward search}) w przestrzeni stanów symbolicznych \texttt{WorldState} z wykorzystaniem algorytmu A* \cite{hart_astar}. W odróżnieniu od klasycznego przeszukiwania wstecz (ang. \textit{backward search}), przeszukiwanie w przód naturalnie współpracuje z dynamiczną walidacją akcji i kosztami obliczanymi na bieżąco dla aktualnego stanu agenta.
+
+Każda dostępna akcja jest walidowana oraz wyceniana (\texttt{is\_valid()}, \texttt{get\_cost()}) dokładnie raz na początku wywołania metody \texttt{plan()}, co minimalizuje narzut obliczeniowy podczas rozwijania węzłów. Dla zachowania optymalności algorytmu A* kluczowy jest dobór dopuszczalnej (nieprzeszacowującej) funkcji heurystycznej $h(s)$. Zastosowano oszacowanie dolne:
+\begin{equation}
+    h(s) = \left\lceil \frac{\text{unmet}(s, G)}{p_{\max}} \right\rceil \cdot c_{\min},
+    \label{eq:goap_heuristic}
+\end{equation}
+gdzie $\text{unmet}(s, G)$ oznacza liczbę faktów celu $G$ niespełnionych w stanie $s$, $p_{\max} \ge 1$ to maksymalna liczba faktów celu spełnianych jednocześnie przez pojedynczą dostępną akcję, a $c_{\min} \ge 0$ to najniższy koszt spośród wszystkich dostępnych akcji. Zwykłe zliczanie niespełnionych faktów mogłoby przeszacować koszt w sytuacji, gdy jedna akcja spełnia kilka faktów naraz; dzielenie przez $p_{\max}$ gwarantuje dopuszczalność heurystyki, dzięki czemu w nieograniczonym przeszukiwaniu pierwszy stan celu pobrany z listy otwartej wyznacza globalnie najtańszy plan.
+
+Dodatkowo zastosowano trzy mechanizmy ochronne: pomijanie akcji niezmieniających klucza stanu (eliminacja cykli), pomijanie przestarzałych wpisów w liście otwartej (gdy do tego samego stanu znaleziono już tańszą ścieżkę) oraz ograniczenia \texttt{max\_depth} (domyślnie 6 kroków) i \texttt{max\_nodes} (domyślnie 500 rozwiniętych stanów), chroniące główny wątek silnika przed zawieszeniem. W ogólnym przypadku nałożenie limitu głębokości może powodować odcięcie globalnie najtańszego planu, jeśli wymaga on większej liczby kroków niż \texttt{max\_depth}. Jeżeli istnieje alternatywna ścieżka do celu mieszcząca się w limitach \texttt{max\_depth} oraz \texttt{max\_nodes}, planer kontynuuje przeszukiwanie i zwraca najtańszy plan spośród osiągalnych w tym zakresie (ustawiając przy tym flagę \texttt{hit\_limit = true} na znak odcięcia głębszych gałęzi). Natomiast gdy w zadanym limicie głębokości nie istnieje żaden plan lub wcześniej wyczerpany zostanie limit \texttt{max\_nodes}, procedura zwraca brak planu (\texttt{is\_found = false}) z flagą \texttt{hit\_limit = true}, odróżniając przerwanie z powodu limitów od faktycznej nieosiągalności celu. Jest to świadomy kompromis inżynierski typowy dla gier czasu rzeczywistego: w projektowanym środowisku \texttt{mini\_fechter} najdłuższa możliwa sekwencja akcji wynosi 3 kroki (\texttt{Wait} $\rightarrow$ \texttt{Approach} $\rightarrow$ \texttt{Attack}), zatem limit 6 kroków zapewnia dwukrotny zapas i pełni wyłącznie funkcję bezpiecznika przed błędną konfiguracją puli akcji. Procedurę planowania pojedynczego celu przedstawiono jako Algorytm \ref{alg:goap_astar}, natomiast wybór celu najwyższego priorytetu z histerezą jako Algorytm \ref{alg:goap_plan_best}.
+
+\begin{algorithm}[!htbp]
+\caption{Wyszukiwanie najtańszego planu akcji metodą A* (\texttt{GoapPlanner.plan})}
+\label{alg:goap_astar}
+\begingroup
+\small\linespread{1.05}\selectfont
+\begin{algorithmic}[1]
+\Require Stan początkowy $s_0$, cel $G$, lista akcji $A$, agent $\alpha$, limity $D_{\max}, N_{\max}$
+\Ensure Obiekt \texttt{GoapPlan} z najtańszą sekwencją akcji lub informacją o braku planu
+\If{$s_0.\text{satisfies}(G)$}
+    \State \Return $\text{GoapPlan}(\text{is\_found}=\textbf{true}, \text{actions}=[])$
+\EndIf
+\State $U \gets []$, $c_{\min} \gets +\infty$, $p_{\max} \gets 0$
+\ForAll{$a \in A$}
+    \If{$a.\text{is\_valid}(\alpha)$}
+        \State $c_a \gets \max(a.\text{get\_cost}(\alpha), 0)$
+        \State dodaj $(a, c_a)$ do $U$
+        \State $c_{\min} \gets \min(c_{\min}, c_a)$
+        \State $p_{\max} \gets \max(p_{\max}, \text{count\_goal\_effects}(a, G))$
+    \EndIf
+\EndFor
+\If{$p_{\max} = 0$}
+    \State \Return $\text{GoapPlan}(\text{is\_found}=\textbf{false})$ \Comment{Żadna akcja nie przybliża do celu}
+\EndIf
+\State $h_0 \gets \lceil s_0.\text{count\_unsatisfied}(G) / p_{\max} \rceil \cdot c_{\min}$
+\State $n_0 \gets \text{SearchNode}(s_0, s_0.\text{get\_key}(), g=0, f=h_0, d=0, \text{parent}=\textbf{null})$
+\State $O \gets [n_0]$, $\text{best\_cost}[n_0.\text{key}] \gets 0$, $\text{expanded} \gets 0$, $\text{hit\_limit} \gets \textbf{false}$
+\While{$O \neq \emptyset$}
+    \State $n \gets \text{pop\_lowest\_f}(O)$ \Comment{Remisy rozstrzygane kolejnością utworzenia}
+    \If{$n.g > \text{best\_cost}[n.\text{key}]$}
+        \State \textbf{pomiń iterację} \Comment{Przestarzały wpis w liście otwartej}
+    \EndIf
+    \If{$n.\text{state}.\text{satisfies}(G)$}
+        \State \Return $\text{reconstruct\_plan}(n)$ \Comment{Optymalny plan znaleziony}
+    \EndIf
+    \If{$\text{expanded} \ge N_{\max}$}
+        \State $\text{hit\_limit} \gets \textbf{true}$;\ \textbf{przerwij pętlę}
+    \EndIf
+    \State $\text{expanded} \gets \text{expanded} + 1$
+    \If{$n.d \ge D_{\max}$}
+        \State $\text{hit\_limit} \gets \textbf{true}$;\ \textbf{pomiń iterację}
+    \EndIf
+    \ForAll{$(a, c_a) \in U$}
+        \If{$\neg n.\text{state}.\text{satisfies}(a.\text{preconditions})$}
+            \State \textbf{pomiń iterację}
+        \EndIf
+        \State $s' \gets n.\text{state}.\text{applied}(a.\text{effects})$;\ $k' \gets s'.\text{get\_key}()$
+        \If{$k' = n.\text{key}$}
+            \State \textbf{pomiń iterację} \Comment{Pominięcie akcji bez zmiany stanu}
+        \EndIf
+        \State $g' \gets n.g + c_a$
+        \If{$k' \in \text{best\_cost} \land \text{best\_cost}[k'] \le g'$}
+            \State \textbf{pomiń iterację}
+        \EndIf
+        \State $\text{best\_cost}[k'] \gets g'$
+        \State $h' \gets \lceil s'.\text{count\_unsatisfied}(G) / p_{\max} \rceil \cdot c_{\min}$
+        \State $n' \gets \text{SearchNode}(s', k', g', f=g'+h', d=n.d+1, \text{parent}=n, \text{action}=a)$
+        \State dodaj $n'$ do $O$
+    \EndFor
+\EndWhile
+\State \Return $\text{GoapPlan}(\text{is\_found}=\textbf{false}, \text{hit\_limit}=\text{hit\_limit})$
+\end{algorithmic}
+\endgroup
+\end{algorithm}
+\clearpage
+
+\begin{algorithm}[H]
+\caption{Wybór celu z histerezą i planowanie najlepszego planu (\texttt{GoapPlanner.plan\_best})}
+\label{alg:goap_plan_best}
+\begingroup
+\small\linespread{1.05}\selectfont
+\begin{algorithmic}[1]
+\Require Stan początkowy $s_0$, lista celów $\Gamma$, lista akcji $A$, agent $\alpha$, bieżący cel $g_{\text{curr}}$, premia $\beta$
+\Ensure Obiekt \texttt{GoapPlan} dla osiągalnego celu o najwyższym priorytecie
+\State $C \gets []$
+\ForAll{$g \in \Gamma$}
+    \If{$g.\text{is\_valid}(\alpha)$}
+        \State $p \gets g.\text{get\_priority}(\alpha)$
+        \If{$g = g_{\text{curr}}$}
+            \State $p \gets p + \beta$ \Comment{Histereza zapobiegająca drganiom celów}
+        \EndIf
+        \State dodaj $(g, p)$ do $C$
+    \EndIf
+\EndFor
+\State posortuj $C$ malejąco według $p$ (stabilnie względem kolejności w $\Gamma$)
+\ForAll{$(g, p) \in C$}
+    \State $P \gets \text{plan}(s_0, g.\text{get\_desired\_state}(\alpha), A, \alpha)$
+    \If{$P.\text{is\_found}$}
+        \State $P.\text{goal} \gets g$
+        \State \Return $P$
+    \EndIf
+\EndFor
+\State \Return $\text{GoapPlan}(\text{is\_found}=\textbf{false})$
+\end{algorithmic}
+\endgroup
+\end{algorithm}
+
+Zastosowana w Algorytmie \ref{alg:goap_plan_best} sekwencyjna weryfikacja celów w kolejności malejącego priorytetu zapewnia naturalny mechanizm awaryjny (ang. \textit{fallback}): jeżeli dla celu o najwyższej wadze nie istnieje osiągalny plan w aktualnym stanie świata (np. brak ścieżki odwrotu przy zablokowanym przejściu), planer automatycznie przechodzi do kolejnego celu z listy $C$, aż do gwarantowanego celu \texttt{IdleGoal}. Stabilne sortowanie względem pierwotnej kolejności w $\Gamma$ zapewnia pełną powtarzalność decyzji przy równych priorytetach, a łączna liczba rozwiniętych węzłów oraz flaga \texttt{hit\_limit} z kolejnych prób agregowane są w zwracanym obiekcie \texttt{GoapPlan} na potrzeby profilowania i diagnostyki.

@@ -1,0 +1,172 @@
+\chapter{Implementacja rdzenia planera GOAP (\texttt{goap\_planner.gd})}
+\label{app:goap_planner}
+
+Poniższy listing przedstawia implementację klasy \texttt{GoapPlanner} w języku GDScript (\texttt{core/\allowbreak goap/\allowbreak goap\_planner.gd}). W~badanej wersji zestaw GUT obejmuje 35 skryptów. Dane i~instrukcje odtworzenia pomiarów z~rozdziałów 6 i~7 zebrano w~katalogu \texttt{documentation/\allowbreak experiments/}. Kod bazowy znajduje się w~repozytorium projektu \cite{mini_fechter_repo} pod adresem \url{https://github.com/ZussmanFranz/mini_fechter}.
+
+\begin{lstlisting}[caption={Implementacja klasy GoapPlanner},label={lst:goap_planner}]
+class_name GoapPlanner
+extends RefCounted
+
+var max_depth: int = 6
+var max_nodes: int = 500
+
+class SearchNode:
+    var state: WorldState
+    var key: String
+    var cost: float
+    var estimate: float
+    var depth: int
+    var parent: SearchNode
+    var action: GoapAction
+    var order: int
+
+func plan(start: WorldState, desired: Dictionary,
+        actions: Array[GoapAction], agent: Object) -> GoapPlan:
+    var result := GoapPlan.new()
+    if start.satisfies(desired):
+        result.is_found = true
+        return result
+
+    var usable: Array[GoapAction] = []
+    var costs: Array[float] = []
+    var min_cost := INF
+    var max_progress := 0
+    for action in actions:
+        if not action.is_valid(agent):
+            continue
+        var cost := maxf(action.get_cost(agent), 0.0)
+        usable.append(action)
+        costs.append(cost)
+        min_cost = minf(min_cost, cost)
+        max_progress = maxi(max_progress, _count_goal_effects(action, desired))
+    if max_progress == 0:
+        return result
+
+    var root := SearchNode.new()
+    root.state = start
+    root.key = start.get_key()
+    root.cost = 0.0
+    root.estimate = _estimate(start, desired, min_cost, max_progress)
+    root.depth = 0
+    root.order = 0
+    var next_order := 1
+
+    var open: Array[SearchNode] = [root]
+    var best_cost: Dictionary[String, float] = {root.key: 0.0}
+
+    while not open.is_empty():
+        var node := _pop_best(open)
+        if node.cost > best_cost[node.key]:
+            continue
+        if node.state.satisfies(desired):
+            _fill_result(result, node)
+            return result
+        if result.nodes_expanded >= max_nodes:
+            result.hit_limit = true
+            break
+        result.nodes_expanded += 1
+        if node.depth >= max_depth:
+            result.hit_limit = true
+            continue
+
+        for i in usable.size():
+            var action := usable[i]
+            if not node.state.satisfies(action.preconditions):
+                continue
+            var next_state := node.state.applied(action.effects)
+            var next_key := next_state.get_key()
+            if next_key == node.key:
+                continue
+            var next_cost := node.cost + costs[i]
+            if best_cost.has(next_key) and best_cost[next_key] <= next_cost:
+                continue
+            best_cost[next_key] = next_cost
+
+            var child := SearchNode.new()
+            child.state = next_state
+            child.key = next_key
+            child.cost = next_cost
+            child.estimate = next_cost + _estimate(next_state, desired, min_cost, max_progress)
+            child.depth = node.depth + 1
+            child.parent = node
+            child.action = action
+            child.order = next_order
+            next_order += 1
+            open.append(child)
+
+    return result
+
+func plan_best(start: WorldState, goals: Array[GoapGoal], actions: Array[GoapAction],
+        agent: Object, current_goal: GoapGoal = null,
+        current_goal_bonus: float = 0.0) -> GoapPlan:
+    var candidates: Array[GoapGoal] = []
+    var priorities: Array[float] = []
+    for goal in goals:
+        if not goal.is_valid(agent):
+            continue
+        var priority := goal.get_priority(agent)
+        if goal == current_goal:
+            priority += current_goal_bonus
+        candidates.append(goal)
+        priorities.append(priority)
+
+    var order: Array[int] = []
+    for i in candidates.size():
+        order.append(i)
+    order.sort_custom(func(a: int, b: int) -> bool:
+        if priorities[a] != priorities[b]:
+            return priorities[a] > priorities[b]
+        return a < b)
+
+    var nodes_expanded := 0
+    var hit_limit := false
+    for i in order:
+        var goal := candidates[i]
+        var attempt := plan(start, goal.get_desired_state(agent), actions, agent)
+        nodes_expanded += attempt.nodes_expanded
+        hit_limit = hit_limit or attempt.hit_limit
+        if attempt.is_found:
+            attempt.goal = goal
+            attempt.nodes_expanded = nodes_expanded
+            return attempt
+
+    var no_plan := GoapPlan.new()
+    no_plan.nodes_expanded = nodes_expanded
+    no_plan.hit_limit = hit_limit
+    return no_plan
+
+static func _estimate(state: WorldState, desired: Dictionary,
+        min_cost: float, max_progress: int) -> float:
+    var unmet := state.count_unsatisfied(desired)
+    return ceilf(float(unmet) / max_progress) * min_cost
+
+static func _count_goal_effects(action: GoapAction, desired: Dictionary) -> int:
+    var count := 0
+    for key: StringName in action.effects:
+        if desired.has(key) and WorldState._values_match(action.effects[key], desired[key]):
+            count += 1
+    return count
+
+static func _pop_best(open: Array[SearchNode]) -> SearchNode:
+    var best_index := 0
+    for i in range(1, open.size()):
+        var candidate := open[i]
+        var best := open[best_index]
+        if candidate.estimate < best.estimate \
+                or (candidate.estimate == best.estimate and candidate.order < best.order):
+            best_index = i
+    var node := open[best_index]
+    open.remove_at(best_index)
+    return node
+
+static func _fill_result(result: GoapPlan, goal_node: SearchNode) -> void:
+    result.is_found = true
+    result.total_cost = goal_node.cost
+    var steps: Array[GoapAction] = []
+    var node := goal_node
+    while node.parent != null:
+        steps.append(node.action)
+        node = node.parent
+    steps.reverse()
+    result.actions = steps
+\end{lstlisting}

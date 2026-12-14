@@ -6,7 +6,8 @@
 [ext_resource type="Script" uid="uid://cpa8hpu2g6sn1" path="res://game/level/sandbox.gd" id="3_sandbox"]
 [ext_resource type="PackedScene" path="res://game/ui/match_result.tscn" id="4_result"]
 [ext_resource type="PackedScene" path="res://debug/debug_overlay.tscn" id="5_debug"]
-[ext_resource type="PackedScene" uid="uid://cg0wqybryvvx5" path="res://game/characters/sparring_bot.tscn" id="7_1fw7v"]
+[ext_resource type="PackedScene" uid="uid://cg0wqybryvvx5" path="res://game/characters/sparring_bot.tscn" id="6_v56n0"]
+[ext_resource type="PackedScene" uid="uid://cxrbvfice4uab" path="res://game/characters/fighter.tscn" id="7_1fw7v"]
 
 [sub_resource type="Gradient" id="Gradient_cadlx"]
 interpolation_mode = 1
@@ -33,10 +34,6 @@ polygons = Array[PackedInt32Array]([PackedInt32Array(0, 1, 2, 3), PackedInt32Arr
 outlines = Array[PackedVector2Array]([PackedVector2Array(0, 0, 1152, 0, 1152, 640, 0, 640)])
 parsed_geometry_type = 1
 agent_radius = 17.07
-
-[sub_resource type="CircleShape2D" id="CircleShape2D_1fw7v"]
-resource_local_to_scene = true
-radius = 300.0
 
 [node name="TestLevel" type="Node2D" unique_id=393732650]
 script = ExtResource("3_sandbox")
@@ -70,23 +67,45 @@ size = Vector2(157.355, 103.105)
 [node name="Captain" parent="NavigationRegion" unique_id=1529981121 instance=ExtResource("1_c8ayu")]
 position = Vector2(87, 113)
 
+[node name="Fighter" parent="NavigationRegion" unique_id=731614059 instance=ExtResource("7_1fw7v")]
+position = Vector2(237, 422)
+team_id = 1
+color_index = 1
+corpse_collision_mask = 1
+
+[node name="Fighter2" parent="NavigationRegion" unique_id=1812759185 instance=ExtResource("7_1fw7v")]
+position = Vector2(383, 63)
+team_id = 2
+color_index = 2
+corpse_collision_mask = 1
+
+[node name="Fighter3" parent="NavigationRegion" unique_id=185333205 instance=ExtResource("7_1fw7v")]
+position = Vector2(502, 503)
+team_id = 0
+corpse_collision_mask = 1
+
+[node name="Fighter4" parent="NavigationRegion" unique_id=306599396 instance=ExtResource("7_1fw7v")]
+position = Vector2(319, 543)
+team_id = 0
+corpse_collision_mask = 1
+
+[node name="Fighter5" parent="NavigationRegion" unique_id=243694956 instance=ExtResource("7_1fw7v")]
+position = Vector2(432, 426)
+team_id = 1
+color_index = 1
+corpse_collision_mask = 1
+
+[node name="Sparring Bot" parent="NavigationRegion" unique_id=1897889331 instance=ExtResource("6_v56n0")]
+position = Vector2(253, 64)
+
+[node name="Fighter6" parent="NavigationRegion" unique_id=348392371 instance=ExtResource("7_1fw7v")]
+position = Vector2(1010, 184)
+
+[node name="Fighter7" parent="NavigationRegion" unique_id=1478355816 instance=ExtResource("7_1fw7v")]
+position = Vector2(1019, 354)
+team_id = 1
+color_index = 1
+
 [node name="MatchResult" parent="." unique_id=1775133293 instance=ExtResource("4_result")]
 
 [node name="DebugOverlay" parent="." unique_id=1116846113 instance=ExtResource("5_debug")]
-
-[node name="Sparring Bot" parent="." unique_id=835958913 instance=ExtResource("7_1fw7v")]
-position = Vector2(127, 508)
-team_id = 2
-
-[node name="Sparring Bot2" parent="." unique_id=999502002 instance=ExtResource("7_1fw7v")]
-position = Vector2(565, 436)
-team_id = 3
-
-[node name="SparringController" parent="Sparring Bot2" index="5" unique_id=1555710347]
-attack_enabled = true
-chase_enabled = true
-
-[node name="CollisionShape2D" parent="Sparring Bot2/SightArea" index="0"]
-shape = SubResource("CircleShape2D_1fw7v")
-
-[editable path="Sparring Bot2"]

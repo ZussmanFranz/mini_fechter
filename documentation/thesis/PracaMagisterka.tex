@@ -1,31 +1,71 @@
 % !TEX program = lualatex
+% Przekazanie opcji hyphens do pakietu url zanim załaduje go biblatex w Szablon.cls
+\PassOptionsToPackage{hyphens}{url}
+
 % Wczytanie szablonu
 \documentclass[nostrict]{Szablon}
 
-% Definicja dokumentu
-\usepackage[unicode=true]{hyperref}
+% Definicja dokumentu (algorithm przed hyperref dla poprawnego spisu algorytmów)
 \usepackage{algorithm}
-\usepackage{algpseudocode}
+\usepackage[noend]{algpseudocode}
 \usepackage{tabularx}
+\usepackage{listings}
 \usepackage{pdfpages} % Do dodania strony tytułowej z MojaPG
+\usepackage[unicode=true]{hyperref}
+
+% Preferowane łamanie długich adresów URL w bibliografii i tekście na ukośnikach oraz myślnikach
+\setcounter{biburllcpenalty}{7000}
+\setcounter{biburlucpenalty}{8000}
+\setcounter{biburlnumpenalty}{9000}
+
+% Wyśrodkowana kolumna rozciągliwa dla tabel tabularx
+\newcolumntype{C}{>{\centering\arraybackslash}X}
 
 % Naprawa formatowania daty dostępu w bibliografii (biblatex)
 \DeclareFieldFormat{urldate}{\mkbibparens{dostęp: #1}}
 
-% Naprawa podpisów rysunków i tabel (usunięcie dwukropka na rzecz kropki, dodanie skrótów)
-\usepackage{caption}
+% Naprawa podpisów rysunków, tabel i listingów (pakiet caption jest już wczytany w Szablon.cls)
 \captionsetup[figure]{name=Rys., labelsep=period}
-\captionsetup[table]{name=Tab., labelsep=period}
+\captionsetup[table]{name=Tab., labelsep=period, position=top}
+\captionsetup[lstlisting]{labelsep=period}
 
-% Zmiana nazw dla pakietu algorithm na język polski
+% Zmiana nazw i słów kluczowych dla pakietów algorithm / algpseudocode na język polski
 \makeatletter
 \renewcommand{\ALG@name}{Algorytm}
 \renewcommand{\listalgorithmname}{Wykaz algorytmów}
 \makeatother
+\algrenewcommand\algorithmicrequire{\textbf{Wejście:}}
+\algrenewcommand\algorithmicensure{\textbf{Wyjście:}}
+\algrenewcommand\algorithmicif{\textbf{jeżeli}}
+\algrenewcommand\algorithmicthen{\textbf{to}}
+\algrenewcommand\algorithmicelse{\textbf{w przeciwnym razie}}
+\algrenewcommand\algorithmicfor{\textbf{dla}}
+\algrenewcommand\algorithmicforall{\textbf{dla każdego}}
+\algrenewcommand\algorithmicdo{\textbf{wykonuj}}
+\algrenewcommand\algorithmicwhile{\textbf{dopóki}}
+\algrenewcommand\algorithmicreturn{\textbf{zwróć}}
+
+% Konfiguracja listingów kodu źródłowego (dla załączników)
+\lstset{
+    basicstyle=\ttfamily\scriptsize,
+    breaklines=true,
+    columns=flexible,
+    frame=single,
+    xleftmargin=2.2em,
+    framexleftmargin=1.8em,
+    numbers=left,
+    numberstyle=\tiny,
+    stepnumber=1,
+    numbersep=6pt,
+    tabsize=4,
+    showstringspaces=false,
+    keepspaces=true
+}
 
 \newcommand\PDFtitle{Implementacja algorytmu Goal Oriented Action Planning}
 \newcommand\PDFauthors{Yauheni Pyryeu, Matsvei Kasparovich}
 \hypersetup{
+  hidelinks,
   pdftitle={\PDFtitle},
   pdfauthor={\PDFauthors},
 }
@@ -35,17 +75,31 @@
 \renewcommand{\verbatim@font}{\ttfamily\small}
 \makeatother
 
+% Zapobieganie wystawaniu długich identyfikatorów \texttt{} poza prawy margines
+\setlength{\emergencystretch}{2em}
+
+% Lepsze opływanie figur, tabel i algorytmów przez tekst (eliminacja dużych pustych obszarów)
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.65}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setlength{\textfloatsep}{12pt plus 4pt minus 3pt}
+\setlength{\floatsep}{10pt plus 3pt minus 2pt}
+\setlength{\intextsep}{10pt plus 3pt minus 2pt}
+\raggedbottom
+
+% Wyrównanie stron z samymi obiektami pływającymi do górnego marginesu
+\makeatletter
+\setlength{\@fptop}{0pt}
+\makeatother
+
 % Część właściwa pracy
 \begin{document}
 
-\includepdf[pages=1,pagecommand={}]{StronaTytulowa.pdf}
-% \begin{titlepage}
-%     \centering
-%     \vspace*{5cm}
-%     {\huge\bfseries[MIEJSCE NA STRONĘ TYTUŁOWĄ Z MojaPG]\par}
-%     \vspace{2cm}
-%     {\Large\itshape Aby wstawić właściwą stronę tytułową, odkomentuj linię z \texttt{includepdf} w pliku głównym.\par}
-% \end{titlepage}
+\includepdf[pages=1,pagecommand={\thispagestyle{empty}}]{StronaTytulowa.pdf}
 
 \include{chapters/0a_streszczenie}
 \include{chapters/0b_spis_tresci}
@@ -58,4 +112,6 @@
 \include{chapters/6_implementacja_testowanie}
 \include{chapters/7_badania_podsumowanie}
 \include{chapters/8_wykazy}
+\appendix
+\include{chapters/9_zalaczniki}
 \end{document}

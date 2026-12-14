@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="StreetGraph" format=3]
+
+[ext_resource type="Script" path="res://game/level/street_graph.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+positions = PackedVector2Array(36, 36, 180, 36, 324, 36, 468, 36, 36, 180, 180, 180, 324, 180, 468, 180, 36, 324, 180, 324, 324, 324, 468, 324)
+kinds = PackedInt32Array(3, 0, 0, 3, 0, 1, 0, 0, 3, 0, 0, 3)
+edges = PackedInt32Array(0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 8, 9, 9, 10, 10, 11, 0, 4, 1, 5, 2, 6, 3, 7, 4, 8, 5, 9, 6, 10, 7, 11)
+widths = PackedFloat32Array(72, 72, 72, 96, 96, 72, 72, 72, 72, 72, 96, 72, 72, 72, 96, 72, 72)

@@ -2,7 +2,8 @@ class_name SparringController
 extends AIController
 ## DEBUG: a training partner for testing combat by hand.
 ##
-## Walks like AIController: debug move orders (ClickMoveOrders) reach it too.
+## Walks like AIController (debug move orders reach it too), but has no GOAP
+## agent: its behaviour is scripted below.
 ## Knows about enemies ONLY through its PerceptionComponent, like the GOAP agent
 ## will: an enemy it sees, or one it still remembers at its last known position.
 ## Depending on the settings it chases that enemy, holds its guard and attacks
@@ -29,6 +30,11 @@ func _on_setup() -> void:
 	super._on_setup()
 	if character.perception == null:
 		push_error("SparringController on '%s' needs a PerceptionComponent." % character.name)
+
+
+## Scripted behaviour instead of GOAP.
+func _create_agent() -> GoapAgent:
+	return null
 
 
 func tick(delta: float) -> void:

@@ -35,7 +35,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"tactical_pause") and match_state == MatchState.RUNNING:
 		set_tactical_pause(not is_tactical_paused)
 
-
 # === Match flow ===
 
 func start_match() -> void:

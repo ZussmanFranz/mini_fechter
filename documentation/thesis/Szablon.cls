@@ -11,8 +11,6 @@
 %                                                                                %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% let the story begins...
-
 %--------------------------------------------------------------------
 % Identification part
 %--------------------------------------------------------------------
@@ -44,51 +42,45 @@
 %--------------------------------------------------------------------
 
 \LoadClass[
-  a4paper,                      % see (g1)
-%   portrait,                     % see (g2), LaTeX default, no such option in report.cls
-  10pt,                         % see (g4)
-  twoside,                      % see (g9)
-  notitlepage,                  % see (TP) !!!
-%  openright,                    % see (h1), this is common custom (start chapters on odd page)
+  a4paper,
+  10pt,
+  twoside,
+  notitlepage,
 ]{report}
 
 %--------------------------------------------------------------------
 % language - polish by default
 %--------------------------------------------------------------------
 
-%TODO: 1. 2.
 \RequirePackage{polski}
 \RequirePackage[T1]{fontenc}
-%\RequirePackage[utf8]{inputenc}       % other options: utf8, latin2
 
 %--------------------------------------------------------------------
 % basic font
 %--------------------------------------------------------------------
 
-%TODO: (g3), 3.
 \usepackage{helvet}
 \usepackage{mathpazo}
 \renewcommand{\familydefault}{\sfdefault}
 
 %--------------------------------------------------------------------
-% baseline see(g5)
+% baseline
 %--------------------------------------------------------------------
 
 \linespread{1.3} % factor 1.3 gives ,,one and a half'' line spacing
 
 %--------------------------------------------------------------------
-% margins see (g6)
+% margins
 %--------------------------------------------------------------------
 
 \RequirePackage[%
     margin=2.5cm,
     a4paper,
-%     includeheadfoot,
     bindingoffset=1cm
 ]{geometry}
 
 %--------------------------------------------------------------------
-% paragraph indentation see (g8)
+% paragraph indentation
 %--------------------------------------------------------------------
 
 \usepackage{indentfirst}
@@ -99,7 +91,7 @@
 \fi
 
 %--------------------------------------------------------------------
-% pagination see (g10)
+% pagination
 %--------------------------------------------------------------------
 
 \pagenumbering{arabic}
@@ -120,7 +112,7 @@
 \RequirePackage[explicit, clearempty]{titlesec}
 
 % chapter
-\titleformat{\chapter}[hang]                    % see (h1)
+\titleformat{\chapter}[hang]
 {\bfseries\fontsize{12pt}{24pt}\selectfont}
 {\thechapter.\quad}
 {0pt}
@@ -128,7 +120,7 @@
 \titlespacing*{\chapter}{0pt}{12pt}{6pt}
 
 % section
-\titleformat{\section}                          % see (h2)
+\titleformat{\section}
 {\fontsize{11pt}{22pt}\selectfont\bfseries\itshape}
 {\thesection.\quad}
 {0pt}
@@ -136,7 +128,7 @@
 \titlespacing{\section}{0pt}{12pt}{6pt}
 
 % subsection
-\titleformat{\subsection}                       % see (h3)
+\titleformat{\subsection}
 {\normalfont\itshape}
 {\thesubsection.\quad}
 {0pt}
@@ -144,10 +136,8 @@
 \titlespacing{\subsection}{0pt}{12pt}{6pt}
 
 %--------------------------------------------------------------------
-% TOC (see (toc1)-(toc3)
+% TOC
 %--------------------------------------------------------------------
-
-%TODO: 6. 7. 8.
 
 \renewcommand\tableofcontents{%
     \@starttoc{toc}%
@@ -156,77 +146,62 @@
 \RequirePackage{titletoc}
 
 \titlecontents{chapter}
-    [0em] % no indentation
+    [0em]
     {}
-    {\contentslabel[\thecontentslabel.]{1.5em}} % suitable only for one-digit and a comma
-    {\hspace*{-1.5em}}                          % !
+    {\contentslabel[\thecontentslabel.]{1.5em}}
+    {\hspace*{-1.5em}}
     {\dotfill\contentspage}
 
 \titlecontents{section}
-    [2em] % ie, 1.5em (chapter) + 0.5em
+    [2em]
     {}
-    {\contentslabel[\thecontentslabel.]{2em}}   %two digits and two dots
-    {\hspace*{-2.3em}}                          % !
+    {\contentslabel[\thecontentslabel.]{2em}}
+    {\hspace*{-2.3em}}
     {\dotfill\contentspage}
 
 \titlecontents{subsection}
-    [5em] % ie, 2em (section) + 3em
+    [5em]
     {}
-    {\contentslabel[\thecontentslabel.]{3em}}  %three digits and three dots
-    {\hspace*{-2.3em}}                          % !
+    {\contentslabel[\thecontentslabel.]{3em}}
+    {\hspace*{-2.3em}}
     {\dotfill\contentspage}
-%--------------------------------------------------------------------
-% enumerate and itemize see (e1), (e2)
-%--------------------------------------------------------------------
 
-%TODO 11. 12.
+%--------------------------------------------------------------------
+% enumerate and itemize
+%--------------------------------------------------------------------
 
 \RequirePackage{enumitem}
 
 \setenumerate{
-%     labelindent=0em,
-%     itemindent=\indentenit,
     topsep=1.5\parskip,
     itemsep=1.5\parskip,
     partopsep=10pt,
-%     align=left
-    }
-\setenumerate[1]{label=\arabic*.}   % first level 1.
-\setenumerate[2]{label=\alph*)}     % second level a)
+}
+\setenumerate[1]{label=\arabic*.}
+\setenumerate[2]{label=\alph*)}
 
 \setitemize{
-%     labelindent=0em,
-%     itemindent=\indentenit,
     itemsep=0pt,
     topsep=0pt,
-%     partopsep=0pt,
-%     align=left
 }
-
-% \RequirePackage{textcomp} % for \textbullet and \textopenbullet only
-% \setitemize[1]{label=\textbullet}   % first level \textbullet
-% \setitemize[2]{label=\textopenbullet}     % second level \textopenbullet
 
 %--------------------------------------------------------------------
 % math
 %--------------------------------------------------------------------
 
 \RequirePackage{amsmath}
-% \RequirePackage{amsfonts}
 \RequirePackage{amssymb}
 \RequirePackage{amsthm}
 
-
-%%%%%%%% œrodowiska twierdznieñ %%%%%%%%
-\newtheoremstyle{SPPG_th1}% hnamei
-{10pt plus5pt minus2pt}% hSpace abovei
-{10pt plus3pt}% hSpace belowi
-{}% hBody fonti
-{}% hIndent amounti1
-{\bfseries}% hTheorem head fonti
-{.}% hPunctuation after theorem headi
-{.5em}% hSpace after theorem headi2
-{}% hTheorem head spec (can be left empty, meaning `normal')i
+\newtheoremstyle{SPPG_th1}%
+{10pt plus5pt minus2pt}%
+{10pt plus3pt}%
+{}%
+{}%
+{\bfseries}%
+{.}%
+{.5em}%
+{}%
 \theoremstyle{SPPG_th1}
 
 \newtheorem{definicja}{Definicja}[chapter]
@@ -234,14 +209,13 @@
 \newtheorem{lemat}[definicja]{Lemat}
 \newtheorem{fakt}[definicja]{Fakt}
 \newtheorem{wniosek}[definicja]{Wniosek}
-\newtheorem{przyklad}[definicja]{Przyk³ad}
+\newtheorem{przyklad}[definicja]{Przykład}
 
 %--------------------------------------------------------------------
 % pictures
 %--------------------------------------------------------------------
 
 \RequirePackage{graphicx}
-%captions should be given in smaller size than main text
 \RequirePackage[font=small,labelfont=bf]{caption}
 \RequirePackage{subfig}
 
@@ -262,24 +236,19 @@
     BoldItalicFont = arialbi.ttf
 ]{arial.ttf}
 
-% Zablokowanie przeskakiwania figur (tabel, obrazków) między sekcjami
-\usepackage[section]{placeins} 
+% Pakiet placeins w trybie bez sztywnego przerywania stron na granicach sekcji
+\usepackage[below]{placeins}
 
 % Równania z myślnikiem
 \renewcommand{\theequation}{\thechapter-\arabic{equation}}
 
 % Silnik bibliografii
 \usepackage[backend=biber, style=numeric, bibstyle=ieee,
-           sorting=none, isbn=false, urldate=ymd,
+           sorting=none, isbn=false, urldate=iso, seconds=true,
            doi=false, url=true]{biblatex}
 \addbibresource{bibliography/bibliography.bib}
 \renewbibmacro{in:}{}
 \renewcommand*{\bibfont}{\small}
-
-% Ustawienie wyglądu parametru urldate
-\NewBibliographyString{urldate}
-\DefineBibliographyStrings{english}{ urldate = {Dostęp}}
-\DeclareFieldFormat{urldate}{\mkbibparens{\addcomma\bibstring{urldate}\space#1}}
 
 % Nazwy wykazów
 \renewcommand{\listfigurename}{Wykaz rysunków}
