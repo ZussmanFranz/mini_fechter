@@ -248,18 +248,22 @@ Kod źródłowy projektu dostępny jest w repozytorium GitHub \cite{mini_fechter
 Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli \ref{tab:wklad_deweloperow} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
 
 \begin{table}[!htbp]
-    \centering
-    \caption[Podział pracy autorów]{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
-    \label{tab:wklad_deweloperow}
-    \small\linespread{1.0}\selectfont
-    \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|p{3.6cm}|X|c|}
-        \hline
-        \textbf{Osoba wykonująca} & \textbf{Obszary wyizolowanego zaangażowania systemowego} & \textbf{Udział} \\ \hline
-        \textit{Yauheni Pyryeu (kierownik projektu)} & TODO & 60\% \\ \hline
-        \textit{Matsvei Kasparovich} & TODO & 40\% \\ \hline
-    \end{tabularx}
+\centering
+\caption{Wykaz zaangażowania zadaniowego autorów w realizację projektu i badań}
+\label{tab:podzial_prac}
+\begin{tabular}{|p{3.4cm}|p{9.3cm}|c|}
+\hline
+\textbf{Osoba wykonująca} & \textbf{Zakres realizowanych zadań} & \textbf{Udział} \\ \hline
+\textit{Yauheni Pyryeu (kierownik projektu)} &
+Kierowanie projektem (GitHub, Trello, Miro, komunikacja z opiekunem); specyfikacja wymagań i architektury systemu; implementacja niezależnego rdzenia GOAP (\texttt{core/goap/}), bazowych komponentów postaci, podstaw systemu walki oraz pauzy taktycznej; współtworzenie warstwy decyzyjnej agenta (\texttt{game/ai/}); autorstwo rozdziałów 4--6 oraz końcowa redakcja i weryfikacja pracy dyplomowej. &
+60\% \\ \hline
+\textit{Matsvei Kasparovich} &
+Implementacja generatora miasta, warstwy poziomu oraz nawigacji postaci; współtworzenie warstwy decyzyjnej agenta (\texttt{game/ai/}); implementacja interfejsu graficznego aplikacji; przeprowadzenie eksperymentów symulacyjnych i pomiarów wydajności; autorstwo rozdziałów 2, 3 oraz 7. &
+40\% \\ \hline
+\end{tabular}
 \end{table}
+
+Warstwa decyzyjna domeny (\texttt{game/ai/}: sensory, cele, akcje i strojenie parametrów agenta) była rozwijana wspólnie przez obu autorów w ramach iteracyjnych przeglądów kodu i wspólnego strojenia zachowań, stąd została ujęta w zakresie prac obu członków zespołu.
 
 W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI (ang. \textit{generative artificial intelligence}). Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy. Autorzy oświadczają, że treści wygenerowane przy pomocy GenAI zostały zweryfikowane i poddane krytycznej analizie.
 
