@@ -1,7 +1,7 @@
 \chapter{Badania, podsumowanie i wnioski (Matsvei Kasparovich)}
 \label{chap:research_summary}
 
-Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje jakościowe różnice w architekturach sztucznej inteligencji, analizuje kluczowe trudności inżynierskie napotkane podczas pracy z GOAP (w szczególności problem globalnego strojenia wag), przedstawia metodykę badań symulacyjnych wpływu parametrów agentów na wyniki starć zespołowych, podsumowuje zrealizowany wkład inżynierski oraz nakreśla dalsze kierunki rozwoju oprogramowania.
+Finałowy rozdział dyplomowy ma charakter ewaluacyjny i wnioskujący. Prezentuje jakościowe różnice w architekturach sztucznej inteligencji, analizuje kluczowe trudności inżynierskie napotkane podczas pracy z GOAP (w szczególności problem globalnego strojenia wag), przedstawia metodykę oraz wyniki badań symulacyjnych wpływu parametrów agentów na wyniki starć zespołowych, podsumowuje zrealizowany wkład inżynierski oraz nakreśla dalsze kierunki rozwoju oprogramowania.
 
 \section{Wyniki analiz porównawczych wybranych algorytmów AI}
 Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowiska demonstracyjnego praktyczna ewaluacja logiki planera A* doprowadziły zespół realizujący do konfrontacji ograniczeń metod GOAP, BT oraz maszyn stanów FSM \cite{buckland_ai, colledanchise_bt, orkin_goap}. Tabela \ref{tab:porownanie_alg} stanowi podsumowanie porównania o charakterze jakościowym.
@@ -20,7 +20,6 @@ Zebranie wiedzy z literatury technicznej oraz przeprowadzona w ramach środowisk
         \textit{Zapotrzebowanie sprzętowe procesora} & Bardzo niskie z uwagi na znikomą wielkość grafu stanów do sprawdzenia. & Niskie narzuty pamięciowe. & Znacznie wyższe z uwagi na iteracyjność analizy wielu węzłów A* podczas ustalania dystansu grafu. \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier
 
 Praktyczne doświadczenia z implementacji w \texttt{mini\_fechter} potwierdzają powyższe zestawienie. Tam, gdzie kluczowa jest pełna deterministyczność zachowań (np. prosta gra zręcznościowa), optymalnym wyjściem pozostaje wdrożenie maszyn stanów. Natomiast w środowiskach wymagających reagowania na zmienne priorytety (walka, przeżycie, rozkazy, koordynacja), GOAP istotnie upraszcza rozwój kodu: programista skupia się na lokalnej semantyce pojedynczych akcji i wag celów, a mechanizm planowania sam łączy je w spójne ciągi działań.
 
@@ -124,7 +123,6 @@ Przeżywalność to odsetek liderów żywych w~chwili zakończenia obserwacji, s
     \caption{Zwycięstwa, przeżywalność liderów i~odległość eskorty od lidera a~lojalność}
     \label{fig:exp_loyalty}
 \end{figure}
-\FloatBarrier
 
 \textbf{Wynik.} Eskorta bandy lojalnej znajdowała się średnio o~$44{,}65$~px bliżej lidera. Także po obliczeniu średnich oddzielnie dla każdego starcia dystans był mniejszy w~82 ze~100 przypadków. Mimo to przeżyło 47 z~200 liderów bandy lojalnej i~113 z~200 nieposłusznej. Ta druga wygrała 34 razy, gdy startowała z~prawej strony, i~29 razy, gdy startowała z~lewej.
 
@@ -132,7 +130,7 @@ W~tym scenariuszu bliższa eskorta nie zapewniła więc lepszej ochrony. Nie wyn
 
 \clearpage
 \subsection{Eksperyment 3: analiza wrażliwości na agresję i~strach}
-W~trzeciej serii zmieniano agresję i~strach jednej bandy w~20 równych krokach. Wraz z~pomiarem początkowym daje to 21 punktów po pięć starć. Banda kontrolna (B) zachowywała profil $(1{,}00;\;1{,}00)$. Dla bandy badanej (A, na wykresie: dynamicznej) w~punkcie $k\in\{0,\ldots,20\}$ przyjmowano
+W~trzeciej serii zmieniano agresję i~strach jednej bandy w~20 równych krokach. Wraz z~pomiarem początkowym daje to 21 punktów po pięć starć. Banda kontrolna (B) zachowywała profil $(1{,}00;\;1{,}00)$. Dla bandy badanej (A, oznaczonej na wykresach jako \textit{Dynamiczna}) w~punkcie $k\in\{0,\ldots,20\}$ przyjmowano
 \begin{equation}
     \text{aggression}_k=1{,}00+0{,}04\,k,\qquad
     \text{fear}_k=1{,}00-0{,}04\,k.
@@ -171,7 +169,7 @@ Tabela~\ref{tab:exp_sensitivity} zawiera pięć punktów kontrolnych, a~rys.~\re
 \begin{figure}[H]
     \centering
     \includegraphics[width=\linewidth]{images/exp_sensitivity.pdf}
-    \caption[Wrażliwość wyników starć na agresję i~strach]{Wyniki 105 starć dla 21 profili. Panel A: zwycięstwa bandy dynamicznej, straty i~zdrowie obu band. Panel B: udział czasu bandy dynamicznej w~celu \texttt{Survive} i~średni czas walki.}
+    \caption[Wrażliwość wyników starć na agresję i~strach]{Wyniki 105 starć dla 21 profili. Panel A: zwycięstwa bandy badanej, straty i~zdrowie obu band. Panel B: udział czasu bandy badanej w~celu \texttt{Survive} i~średni czas walki.}
     \label{fig:exp_sensitivity}
 \end{figure}
 \FloatBarrier
@@ -188,7 +186,7 @@ Wariancję z~próby dla każdej miary $X$ obliczono ze wzoru
     s_X^2=\frac{1}{n-1}\sum_{i=1}^{n}(X_i-\overline{X})^2,\qquad n\geq 2.
     \label{eq:exp_variance}
 \end{equation}
-Bez wygranych nie wyznacza się $\overline T$ ani $s_T^2$, a~po jednej wygranej tylko $\overline T$. W~tabeli~\ref{tab:exp_variance} banda A wygrała od dwóch do pięciu razy na krok, można więc było podać obie miary.
+Bez wygranych nie wyznacza się $\overline T$ ani $s_T^2$, a~po jednej wygranej tylko $\overline T$. W~tab.~\ref{tab:exp_variance} banda A wygrała od dwóch do pięciu razy na krok, można więc było podać obie miary.
 
 \begin{table}[H]
     \centering
@@ -245,24 +243,29 @@ W~pierwszym eksperymencie porównano odważną bandę z~tchórzliwą. W~trzecim 
 \section{Podsumowanie realizacji wkładu inżynierskiego}
 Proces badawczo-rozwojowy został zrealizowany zgodnie z założeniami sformułowanymi we wstępie pracy. Efektem inżynieryjnym jest odizolowany, w pełni przetestowany moduł GOAP w języku GDScript zintegrowany z prototypem gry taktycznej 2D oraz warstwowym trybem deweloperskim dla silnika Godot Engine. Opracowane rozwiązanie wypełnia istniejącą lukę w otwartych repozytoriach edukacyjnych dla niezależnych twórców gier.
 
-Kod źródłowy projektu dostępny jest w repozytorium GitHub \cite{mini_fechter_repo} pod adresem \url{https://github.com/ZussmanFranz/mini_fechter}. Materiał wideo prezentujący działanie systemu GOAP, warstwowego trybu deweloperskiego oraz pauzy taktycznej w czasie rzeczywistym zostanie udostępniony w serwisie YouTube pod adresem: \textbf{[TODO: Wstawić link do filmu demonstracyjnego na YouTube]}.
+Kod źródłowy projektu dostępny jest w repozytorium GitHub \cite{mini_fechter_repo} pod adresem \url{https://github.com/ZussmanFranz/mini_fechter}.
 
-Praca powstała poprzez wspólną realizację i podział obowiązków. W tabeli \ref{tab:wklad_deweloperow} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
+Praca powstała poprzez wspólną realizację i podział obowiązków. W tab.~\ref{tab:podzial_prac} wyszczególniono przypisane każdemu inżynierowi role i zakres ich wykonania zgodnie z regulaminem ewaluacji prac dyplomowych zespołowych.
 
 \begin{table}[!htbp]
     \centering
-    \caption[Podział pracy autorów]{Wykaz zaangażowania zadaniowego deweloperów w procedurę oprogramowania i badań}
-    \label{tab:wklad_deweloperow}
+    \caption{Wykaz zaangażowania zadaniowego autorów w realizację projektu i badań}
+    \label{tab:podzial_prac}
     \small\linespread{1.0}\selectfont
     \renewcommand{\arraystretch}{1.15}
-    \begin{tabularx}{\textwidth}{|p{3.8cm}|X|c|}
+    \begin{tabularx}{\textwidth}{|p{3.4cm}|X|c|}
         \hline
-        \textbf{Osoba wykonująca} & \textbf{Obszary wyizolowanego zaangażowania systemowego} & \textbf{Udział} \\ \hline
-        \textit{Yauheni Pyryeu (kierownik projektu)} & TODO & -\% \\ \hline
-        \textit{Matsvei Kasparovich} & TODO & -\% \\ \hline
+        \textbf{Osoba wykonująca} & \textbf{Zakres realizowanych zadań} & \textbf{Udział} \\ \hline
+        \textit{Yauheni Pyryeu (kierownik projektu)} &
+        Kierowanie projektem (GitHub, Trello, Miro, komunikacja z opiekunem); specyfikacja wymagań i architektury systemu; implementacja niezależnego rdzenia GOAP (\texttt{core/goap/}), bazowych komponentów postaci, podstaw systemu walki oraz pauzy taktycznej; współtworzenie warstwy decyzyjnej agenta (\texttt{game/ai/}); autorstwo rozdziałów 4--6 oraz końcowa redakcja i weryfikacja pracy dyplomowej. &
+        60\% \\ \hline
+        \textit{Matsvei Kasparovich} &
+        Implementacja generatora miasta, warstwy poziomu oraz nawigacji postaci; współtworzenie warstwy decyzyjnej agenta (\texttt{game/ai/}); implementacja interfejsu graficznego aplikacji; przeprowadzenie eksperymentów symulacyjnych i pomiarów wydajności; autorstwo rozdziałów 2, 3 oraz 7. &
+        40\% \\ \hline
     \end{tabularx}
 \end{table}
-\FloatBarrier
+
+Warstwa decyzyjna domeny (\texttt{game/ai/}: sensory, cele, akcje i strojenie parametrów agenta) była rozwijana wspólnie przez obu autorów w ramach iteracyjnych przeglądów kodu i wspólnego strojenia zachowań, stąd została ujęta w zakresie prac obu członków zespołu.
 
 W procesie przeglądania dokumentacji roboczej oraz redakcji gramatycznej autorzy wspomagali się narzędziami generatywnej sztucznej inteligencji GenAI (ang. \textit{generative artificial intelligence}). Ponoszą oni jednak wyłączną i pełną odpowiedzialność za kod techniczny i zawartość merytoryczną dokumentów inżynieryjnych w pracy. Autorzy oświadczają, że treści wygenerowane przy pomocy GenAI zostały zweryfikowane i poddane krytycznej analizie.
 
@@ -271,6 +274,6 @@ Zgodnie z przyjętym zakresem pracy, aplikacja demonstracyjna została zrealizow
 
 Dzięki rygorystycznej modularności i czystemu rozdzieleniu odpowiedzialności pomiędzy rdzeniem planera, warstwą sensorów/akcji, komponentami postaci oraz warstwą wizualną, dalszy rozwój projektu może przebiegać sprawnie i bez ryzyka regresji w dwóch niezależnych kierunkach:
 \begin{itemize}
-    \item \textbf{Rozwój estetyczny i produkcyjny:} zastąpienie minimalistycznych reprezentacji postaci pełnymi zasobami graficznymi 2D (lub modelami 3D), animacjami szkieletowymi, udźwiękowieniem oraz rozbudowanym interfejsem użytkownika wymaga modyfikacji wyłącznie warstwy prezentacji (\texttt{visuals/}, \texttt{ui/}), bez jakiejkolwiek ingerencji w kod planera, sensorów czy akcji GOAP.
+    \item \textbf{Rozwój estetyczny i produkcyjny:} zastąpienie minimalistycznych reprezentacji postaci pełnymi zasobami graficznymi 2D (lub modelami 3D), animacjami szkieletowymi, udźwiękowieniem oraz rozbudowanym interfejsem użytkownika wymaga modyfikacji wyłącznie warstwy prezentacji (\texttt{visuals/}, \texttt{game/ui/}), bez jakiejkolwiek ingerencji w kod planera, sensorów czy akcji GOAP.
     \item \textbf{Rozwój architektoniczny i algorytmiczny:} dodanie nowych mechanik (np. broni dystansowej, obiektów interaktywnych, leczenia rannych sojuszników, taktycznego okrążania lub zastawiania zasadzek) sprowadza się w architekturze GOAP do zdefiniowania nowych, izolowanych klas akcji i faktów w \texttt{Facts}, bez przebudowy istniejących zachowań. Kolejnym naturalnym krokiem mogłoby być przeniesienie samego wyszukiwania A* do rozszerzenia GDExtension (C++/Rust) dla scen o setkach jednoczesnych agentów oraz integracja rdzenia \texttt{core/\allowbreak goap/} ze środowiskiem 3D i trójwymiarowymi siatkami nawigacyjnymi NavMesh.
 \end{itemize}

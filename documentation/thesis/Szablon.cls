@@ -236,8 +236,8 @@
     BoldItalicFont = arialbi.ttf
 ]{arial.ttf}
 
-% Zablokowanie przeskakiwania figur (tabel, obrazków) między sekcjami
-\usepackage[section]{placeins}
+% Pakiet placeins w trybie bez sztywnego przerywania stron na granicach sekcji
+\usepackage[below]{placeins}
 
 % Równania z myślnikiem
 \renewcommand{\theequation}{\thechapter-\arabic{equation}}
